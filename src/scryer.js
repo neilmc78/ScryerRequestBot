@@ -305,6 +305,7 @@ function externalIdsFor(result, facet) {
  * @param {string} choice.qualityProfileId
  * @param {string} choice.monitorType    MonitorTypeValue
  * @param {number[]|null} choice.seasonNumbers  specific seasons (ADVANCED) or null for whole show
+ * @param {string[]} [choice.tags]       user tags for the new title (Scryer lowercases them)
  */
 export async function addTitle(result, choice) {
   const { facet } = choice;
@@ -325,7 +326,7 @@ export async function addTitle(result, choice) {
     facet,
     libraryId: choice.libraryId,
     monitored,
-    tags: [],
+    tags: choice.tags ?? [],
     options,
     externalIds: externalIdsFor(result, facet),
     smgId: result.smgId ?? undefined,

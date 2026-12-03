@@ -39,4 +39,23 @@ export const config = {
   dataDir: process.env.DATA_DIR?.trim() || './data',
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
+
+  // --- neilflixbox additions ---
+
+  // Approval queue: when set, requests from non-managers are held here for a
+  // manager to Approve/Dismiss instead of being added to Scryer straight away.
+  requestQueueChannelId: process.env.REQUEST_QUEUE_CHANNEL_ID?.trim() || null,
+  // Managers' own requests skip the queue (default true).
+  managersSkipQueue: (process.env.MANAGERS_SKIP_QUEUE ?? 'true').trim().toLowerCase() !== 'false',
+  // Quality profiles (names or IDs) non-managers may pick. Empty = all.
+  allowedQualityProfiles: list('REQUEST_QUALITY_PROFILES').map((value) => value.toLowerCase()),
+  // Tags added to every title requested from Discord, plus `discord-<username>`.
+  requestTags: list('REQUEST_TAGS').length ? list('REQUEST_TAGS') : ['discord-request'],
+  requestUserTagPrefix: process.env.REQUEST_USER_TAG_PREFIX?.trim() || 'discord-',
+
+  // Rules gate: posts an "Accept rules" button in this channel that gives the member role.
+  rulesChannelId: process.env.RULES_CHANNEL_ID?.trim() || null,
+  memberRoleId: process.env.MEMBER_ROLE_ID?.trim() || null,
+  rulesButtonText:
+    process.env.RULES_BUTTON_TEXT?.trim() || '**Read the rules above, then hit Accept to unlock the server.**',
 };
