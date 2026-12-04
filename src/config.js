@@ -40,7 +40,7 @@ export const config = {
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
 
-  // --- neilflixbox additions ---
+  // --- neilflixbot additions ---
 
   // Approval queue: when set, requests from non-managers are held here for a
   // manager to Approve/Dismiss instead of being added to Scryer straight away.
