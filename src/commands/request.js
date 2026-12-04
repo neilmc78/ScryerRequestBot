@@ -11,7 +11,7 @@ import {
 import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
-import { enqueue, findPending, queueEnabled, requestTagsFor } from '../queue/requests.js';
+import { enqueue, findPending, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -482,6 +482,15 @@ export async function handleModalSubmit(interaction) {
 
     endSession(session);
     requestEvents.emit('requested', { facet: item.facet, titleId: added.title.id });
+    if (!added.reusedExistingTitle) {
+      recordDirectAdd({
+        user: interaction.user,
+        guildId: interaction.guildId,
+        facet: item.facet,
+        result: item.result,
+        titleId: added.title.id,
+      });
+    }
 
     const lines = [
       added.reusedExistingTitle

@@ -197,6 +197,52 @@ export async function enqueue(client, { user, guildId, facet, result, choice, la
   return request;
 }
 
+/**
+ * Records a request that skipped the queue (a manager's own), so the
+ * "now available" DM and the "requested by" line on new-release posts still work.
+ */
+export function recordDirectAdd({ user, guildId, facet, result, titleId }) {
+  if (!titleId) return;
+  const id = randomBytes(6).toString('hex');
+  requests[id] = {
+    id,
+    key: subjectKey(facet, result),
+    status: STATUS.APPROVED,
+    direct: true,
+    guildId,
+    userId: user.id,
+    username: user.username,
+    facet,
+    result: { name: result.name, year: result.year },
+    titleId,
+    createdAt: new Date().toISOString(),
+    decidedAt: new Date().toISOString(),
+    decidedBy: user.id,
+  };
+  save();
+}
+
+/** Approved requests for a Scryer title that haven't been told it's available yet. */
+export function approvedAwaitingImport(titleId) {
+  return Object.values(requests).filter(
+    (r) => r.status === STATUS.APPROVED && r.titleId === titleId && !r.notifiedAvailableAt,
+  );
+}
+
+/** Any approved request for a Scryer title (most recent first). */
+export function approvedRequestsFor(titleId) {
+  return Object.values(requests)
+    .filter((r) => r.status === STATUS.APPROVED && r.titleId === titleId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function markNotifiedAvailable(requestId) {
+  const request = requests[requestId];
+  if (!request) return;
+  request.notifiedAvailableAt = new Date().toISOString();
+  save();
+}
+
 export function isQueueInteraction(interaction) {
   return interaction.isButton() && interaction.customId.startsWith(`${PREFIX}:`);
 }

@@ -32,6 +32,17 @@ This fork adds three optional features, all switched on from `.env`:
   from `@everyone` and open it to that role. The bot's role must sit above the
   member role.
 
+- **New releases** (`NEW_RELEASES_CHANNEL_ID`): polls Scryer's import history and
+  posts what's just landed, with poster and who requested it. A show's episodes
+  are gathered until none have arrived for `NEW_RELEASES_SETTLE_MINUTES`, so a
+  season drop is one post (`S05E01–E08`). Upgrades and repacks of something
+  already posted are skipped. The requester gets a DM when their title first
+  lands. On first start it only records existing imports, so it never back-fills.
+- **Upcoming** (`UPCOMING_CHANNEL_ID`): every `UPCOMING_DAY` at `UPCOMING_HOUR`
+  (container `TZ`) posts the next `UPCOMING_DAYS` days from Scryer's calendar,
+  grouped by day. `/upcoming` shows the same list privately to anyone, and
+  managers can `/upcoming post:true` to post it now.
+
 The queue channel needs the bot to have View Channel, Send Messages, Embed Links
 and Attach Files. For DMs, members need "Direct messages from server members" on.
 
