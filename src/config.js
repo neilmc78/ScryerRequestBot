@@ -39,4 +39,40 @@ export const config = {
   dataDir: process.env.DATA_DIR?.trim() || './data',
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
+
+  // --- neilflixbot additions ---
+
+  // Approval queue: when set, requests from non-managers are held here for a
+  // manager to Approve/Dismiss instead of being added to Scryer straight away.
+  requestQueueChannelId: process.env.REQUEST_QUEUE_CHANNEL_ID?.trim() || null,
+  // Managers' own requests skip the queue (default true).
+  managersSkipQueue: (process.env.MANAGERS_SKIP_QUEUE ?? 'true').trim().toLowerCase() !== 'false',
+  // Quality profiles (names or IDs) non-managers may pick. Empty = all.
+  allowedQualityProfiles: list('REQUEST_QUALITY_PROFILES').map((value) => value.toLowerCase()),
+  // Tags added to every title requested from Discord, plus `discord-<username>`.
+  requestTags: list('REQUEST_TAGS').length ? list('REQUEST_TAGS') : ['discord-request'],
+  requestUserTagPrefix: process.env.REQUEST_USER_TAG_PREFIX?.trim() || 'discord-',
+
+  // New releases: titles imported by Scryer are posted here. Episodes of one show are
+  // gathered until no more arrive for NEW_RELEASES_SETTLE_MINUTES, then posted together.
+  newReleasesChannelId: process.env.NEW_RELEASES_CHANNEL_ID?.trim() || null,
+  newReleasesPollMs: Math.max(Number(process.env.NEW_RELEASES_POLL_MINUTES || 5), 1) * 60_000,
+  newReleasesSettleMs: Math.max(Number(process.env.NEW_RELEASES_SETTLE_MINUTES || 20), 0) * 60_000,
+  // DM the person who requested a title when it first lands.
+  notifyRequesterOnImport: (process.env.NOTIFY_REQUESTER_ON_IMPORT ?? 'true').trim().toLowerCase() !== 'false',
+
+  // Upcoming: a weekly "coming this week" post from Scryer's calendar. Uses the
+  // container's time zone (set TZ, e.g. Europe/London). Day: 0 = Sunday … 6 = Saturday.
+  upcomingChannelId: process.env.UPCOMING_CHANNEL_ID?.trim() || null,
+  upcomingDay: Math.min(Math.max(Number(process.env.UPCOMING_DAY ?? 1), 0), 6),
+  upcomingHour: Math.min(Math.max(Number(process.env.UPCOMING_HOUR ?? 9), 0), 23),
+  upcomingDays: Math.min(Math.max(Number(process.env.UPCOMING_DAYS || 7), 1), 31),
+  // Only list monitored episodes/movies (the ones Scryer will actually fetch).
+  upcomingMonitoredOnly: (process.env.UPCOMING_MONITORED_ONLY ?? 'true').trim().toLowerCase() !== 'false',
+
+  // Rules gate: posts an "Accept rules" button in this channel that gives the member role.
+  rulesChannelId: process.env.RULES_CHANNEL_ID?.trim() || null,
+  memberRoleId: process.env.MEMBER_ROLE_ID?.trim() || null,
+  rulesButtonText:
+    process.env.RULES_BUTTON_TEXT?.trim() || '**Read the rules above, then hit Accept to unlock the server.**',
 };

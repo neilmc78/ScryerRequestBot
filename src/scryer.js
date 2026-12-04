@@ -202,6 +202,44 @@ const ACTIVITY_EVENTS = `query ActivityEvents($limit: Int!) {
   }
 }`;
 
+const IMPORT_HISTORY = `query ImportHistory($limit: Int) {
+  importHistory(limit: $limit) {
+    id sourceTitle facet importType status decision titleId destPath createdAt finishedAt
+  }
+}`;
+
+const TITLE_SUMMARY = `query TitleSummary($id: ID!) {
+  title(id: $id) {
+    id name facet year overview posterUrl tags
+  }
+}`;
+
+const CALENDAR_EPISODES = `query CalendarEpisodes($startDate: Date!, $endDate: Date!) {
+  calendarEpisodes(startDate: $startDate, endDate: $endDate) {
+    id titleId titleName titleFacet seasonNumber episodeNumber episodeTitle
+    airDate airDateEstimated monitored
+    mediaAvailability { state }
+  }
+}`;
+
+/** Most recent import records, newest first. */
+export async function fetchImportHistory(limit = 100) {
+  const data = await gql(IMPORT_HISTORY, { limit });
+  return data.importHistory;
+}
+
+/** Name, poster and tags of a library title, or null if it's gone. */
+export async function fetchTitleSummary(id) {
+  const data = await gql(TITLE_SUMMARY, { id });
+  return data.title;
+}
+
+/** Episodes and movie release dates in [startDate, endDate] (YYYY-MM-DD) for library titles. */
+export async function fetchCalendar(startDate, endDate) {
+  const data = await gql(CALENDAR_EPISODES, { startDate, endDate });
+  return data.calendarEpisodes;
+}
+
 /** Monitored library titles whose name matches `query`. */
 export async function findMonitoredTitles(query, limit = 20) {
   const data = await gql(MONITORED_TITLES, { query, limit });
@@ -305,6 +343,7 @@ function externalIdsFor(result, facet) {
  * @param {string} choice.qualityProfileId
  * @param {string} choice.monitorType    MonitorTypeValue
  * @param {number[]|null} choice.seasonNumbers  specific seasons (ADVANCED) or null for whole show
+ * @param {string[]} [choice.tags]       user tags for the new title (Scryer lowercases them)
  */
 export async function addTitle(result, choice) {
   const { facet } = choice;
@@ -325,7 +364,7 @@ export async function addTitle(result, choice) {
     facet,
     libraryId: choice.libraryId,
     monitored,
-    tags: [],
+    tags: choice.tags ?? [],
     options,
     externalIds: externalIdsFor(result, facet),
     smgId: result.smgId ?? undefined,
