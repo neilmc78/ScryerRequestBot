@@ -37,7 +37,10 @@ This fork adds three optional features, all switched on from `.env`:
   Silo webhook. `content.added` (new movies, episodes, audiobooks, ebooks) goes
   to `SILO_RELEASES_CHANNEL_ID`, with poster, overview and requester looked up
   in Scryer. Every event is saved to `data/silo-events.jsonl`, so more event
-  types can be added from real payloads. Publish the port in compose and turn on
+  types can be added from real payloads. Silo requests (`request.submitted`,
+  `approved`, `declined`, `fulfilled`) get a forum post with the same status
+  tags as Discord requests; a Discord request for a title already requested in
+  Silo links to that post, and vice versa. Publish the port in compose and turn on
   Silo's "Allow webhooks to private addresses".
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters

@@ -13,7 +13,7 @@ import {
 } from 'discord.js';
 import { config } from '../config.js';
 import { Access, hasAccess } from '../roles.js';
-import { addTitle } from '../scryer.js';
+import { addTitle, searchMetadata } from '../scryer.js';
 import { loadPosters, withPosters } from '../images.js';
 import { createRequestPost, updateRequestPost } from './forum.js';
 
@@ -248,6 +248,90 @@ export async function recordDirectAdd(client, { user, guildId, facet, result, la
   save();
   request.threadId = await createRequestPost(client, request, 'approved');
   save();
+  return request;
+}
+
+// ---------- requests made in Silo (via the Silo relay) ----------
+
+const SILO_STATUS = {
+  pending: { status: STATUS.PENDING, tag: 'pending', note: null },
+  approved: { status: STATUS.APPROVED, tag: 'approved', note: "✅ Approved in Silo. It'll be marked **Available** once it's downloaded." },
+  dismissed: { status: STATUS.DISMISSED, tag: 'dismissed', note: "🚫 This request wasn't approved this time." },
+  available: { status: STATUS.APPROVED, tag: 'available', note: '🍿 Now on Neilflix. Enjoy!' },
+};
+
+function findBySiloId(siloId) {
+  return Object.values(requests).find((r) => r.siloRequestIds?.includes(String(siloId))) ?? null;
+}
+
+/**
+ * A request submitted in Silo: gets a forum post like a Discord request, unless
+ * the same title is already open, in which case it's attached to that post.
+ * Approval happens in Silo, so it doesn't go to the Discord approval queue.
+ */
+export async function recordSiloRequest(client, silo) {
+  const siloId = String(silo.id);
+  if (findBySiloId(siloId)) return findBySiloId(siloId);
+
+  const facet = silo.media_type === 'movie' ? 'MOVIE' : 'SERIES';
+  const result = { name: silo.title, year: silo.year ?? null, tmdbId: silo.tmdb_id ?? null };
+  const existing = findOpenRequest(facet, result);
+  if (existing) {
+    existing.siloRequestIds = [...new Set([...(existing.siloRequestIds ?? []), siloId])];
+    save();
+    await updateRequestPost(client, existing.threadId, existing.status === STATUS.PENDING ? 'pending' : 'approved',
+      `➕ Also requested by **${silo.requester_name ?? 'someone'}** in Silo.`);
+    return existing;
+  }
+
+  // Silo only sends the TMDB ID; borrow poster and overview from Scryer's metadata search.
+  try {
+    if (!silo.title) throw new Error('no title');
+    const matches = await searchMetadata(silo.title, facet, 10);
+    const match =
+      matches.find((m) => result.tmdbId && m.tmdbId === result.tmdbId) ??
+      matches.find((m) => m.name?.toLowerCase() === silo.title?.toLowerCase() && (!silo.year || m.year === silo.year));
+    if (match) Object.assign(result, { posterUrl: match.posterUrl, overview: match.overview, tvdbId: match.tvdbId, imdbId: match.imdbId });
+  } catch (error) {
+    console.warn(`Metadata lookup for Silo request "${silo.title}" failed: ${error.message}`);
+  }
+
+  const id = randomBytes(6).toString('hex');
+  const request = {
+    id,
+    key: subjectKey(facet, result),
+    status: STATUS.PENDING,
+    source: 'silo',
+    siloRequestIds: [siloId],
+    userId: null,
+    username: silo.requester_name ?? null,
+    facet,
+    result,
+    createdAt: new Date().toISOString(),
+  };
+  requests[id] = request;
+  save();
+  request.threadId = await createRequestPost(client, request, 'pending');
+  save();
+  return request;
+}
+
+/** Moves the request linked to a Silo request ID to approved / dismissed / available. */
+export async function updateSiloRequest(client, siloId, state) {
+  const request = findBySiloId(siloId);
+  const target = SILO_STATUS[state];
+  if (!request || !target) return null;
+  // Don't move a title backwards (e.g. a late "approved" after "fulfilled").
+  if (request.notifiedAvailableAt && state !== 'available') return request;
+
+  request.status = target.status;
+  request.decidedAt ??= new Date().toISOString();
+  if (state === 'available') request.notifiedAvailableAt = new Date().toISOString();
+  save();
+  await updateRequestPost(client, request.threadId, target.tag, target.note);
+  if (state === 'available' && request.userId && config.notifyRequesterOnImport) {
+    await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+  }
   return request;
 }
 

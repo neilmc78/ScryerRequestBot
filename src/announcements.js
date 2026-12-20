@@ -144,7 +144,10 @@ function isNewContentImport(record) {
 function keysFor(record) {
   if (record.facet === 'MOVIE') return ['movie'];
   const keys = parseEpisodeKeys(record.sourceTitle, record.destPath);
-  return keys.length ? keys : [`import:${record.id}`];
+  if (keys.length) return keys;
+  // Scryer leaves facet null until an import is classified; a release name with
+  // no episode number is almost always a movie.
+  return record.facet ? [`import:${record.id}`] : ['movie'];
 }
 
 /** Checks Scryer for new imports and queues them; returns how many were queued. */
@@ -201,8 +204,10 @@ async function renderNewRelease(titleId, entry) {
   if (!title) return null;
 
   const name = title.year ? `${title.name} (${title.year})` : title.name;
+  // The title's own facet is authoritative; import records can have none.
+  const facet = title.facet ?? entry.facet;
   const lines = [];
-  if (entry.facet === 'MOVIE') {
+  if (facet === 'MOVIE') {
     lines.push('### 🎬 New on Neilflix', `**${name}**`);
     if (title.overview) lines.push('', clip(title.overview, 350));
   } else {
@@ -213,7 +218,7 @@ async function renderNewRelease(titleId, entry) {
     const unparsed = entry.keys.length - pairs.length;
     const count = entry.keys.length;
     lines.push(
-      `### ${entry.facet === 'ANIME' ? '🍥' : '📺'} New episode${count === 1 ? '' : 's'} on Neilflix`,
+      `### ${facet === 'ANIME' ? '🍥' : '📺'} New episode${count === 1 ? '' : 's'} on Neilflix`,
       `**${title.name}**`,
     );
     if (pairs.length) lines.push(formatEpisodes(pairs));
