@@ -204,6 +204,8 @@ function tokenMatches(candidate) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+let queue = Promise.resolve();
+
 export function startSiloRelay(client) {
   if (!siloRelayEnabled()) return;
 
@@ -236,7 +238,11 @@ export function startSiloRelay(client) {
       }
       // Acknowledge straight away; Discord posting can be slow.
       res.writeHead(204).end();
-      handleSiloEvent(client, body).catch((error) => console.error('Silo relay failed:', error));
+      // One event at a time: Silo sends "submitted" and "approved" back to back
+      // for auto-approved requests, and handling them in parallel made two posts.
+      queue = queue
+        .then(() => handleSiloEvent(client, body))
+        .catch((error) => console.error('Silo relay failed:', error));
     });
   });
 

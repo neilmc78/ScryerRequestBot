@@ -42,6 +42,32 @@ try {
   if (error.code !== 'ENOENT') console.error(`Could not read ${file}, starting empty:`, error.message);
 }
 
+// Clean up duplicates left by an earlier race (the same Silo request recorded
+// twice): keep the oldest record, drop the rest. Delete their extra forum posts by hand.
+{
+  let removed = 0;
+  const seenSilo = new Map();
+  const sorted = Object.values(requests).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const request of sorted) {
+    for (const siloId of request.siloRequestIds ?? []) {
+      if (!seenSilo.has(siloId)) {
+        seenSilo.set(siloId, request);
+        continue;
+      }
+      if (request.source === 'silo') {
+        console.warn(
+          `Removed duplicate record for Silo request ${siloId} ("${request.result?.name}")` +
+            (request.threadId ? `; delete its extra forum post <#${request.threadId}>` : ''),
+        );
+        delete requests[request.id];
+        removed++;
+      }
+      break;
+    }
+  }
+  if (removed) save();
+}
+
 function save() {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
