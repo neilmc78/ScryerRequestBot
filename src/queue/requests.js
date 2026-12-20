@@ -15,7 +15,7 @@ import { config } from '../config.js';
 import { Access, hasAccess } from '../roles.js';
 import { addTitle, searchMetadata } from '../scryer.js';
 import { loadPosters, withPosters } from '../images.js';
-import { createRequestPost, updateRequestPost } from './forum.js';
+import { createRequestPost, forumEnabled, updateRequestPost } from './forum.js';
 
 /**
  * Approval queue for Discord requests.
@@ -327,6 +327,12 @@ export async function updateSiloRequest(client, siloId, state) {
   request.status = target.status;
   request.decidedAt ??= new Date().toISOString();
   if (state === 'available') request.notifiedAvailableAt = new Date().toISOString();
+  // Recorded while the forum wasn't configured: create its post now, already at this status.
+  if (!request.threadId && forumEnabled()) {
+    request.threadId = await createRequestPost(client, request, target.tag);
+    save();
+    return request;
+  }
   save();
   await updateRequestPost(client, request.threadId, target.tag, target.note);
   if (state === 'available' && request.userId && config.notifyRequesterOnImport) {
