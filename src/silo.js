@@ -1,0 +1,210 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
+import { ContainerBuilder, MessageFlags, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
+import { config } from './config.js';
+import { fetchTitleSummary, findMonitoredTitles } from './scryer.js';
+import { loadPosters, withPosters } from './images.js';
+import { approvedRequestsFor } from './queue/requests.js';
+
+/**
+ * Silo relay: receives Silo's "custom webhook" server-channel events and posts
+ * them as NeilflixBot instead of as a Silo webhook.
+ *
+ * Point a Silo server channel (type: custom webhook) at
+ *   http://<bot host>:<SILO_WEBHOOK_PORT>/silo/<SILO_WEBHOOK_TOKEN>
+ * and turn on "Allow webhooks to private addresses" in Silo.
+ *
+ * Handled: content.added (new movies / episodes / books) → SILO_RELEASES_CHANNEL_ID.
+ * Every event, handled or not, is appended to data/silo-events.jsonl so new
+ * event types can be added from real payloads.
+ */
+
+const ACCENT = 0xe50914;
+const MAX_BODY = 1024 * 1024;
+const MAX_ITEMS_PER_EVENT = 10;
+const LOG_KEEP = 100;
+
+export function siloRelayEnabled() {
+  return Boolean(config.siloWebhookToken);
+}
+
+// ---------- event log ----------
+
+const logFile = path.resolve(config.dataDir, 'silo-events.jsonl');
+
+function logEvent(body) {
+  try {
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    let lines = [];
+    try {
+      lines = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean);
+    } catch {}
+    lines.push(JSON.stringify({ receivedAt: new Date().toISOString(), body }));
+    fs.writeFileSync(logFile, `${lines.slice(-LOG_KEEP).join('\n')}\n`);
+  } catch (error) {
+    console.warn('Could not write Silo event log:', error.message);
+  }
+}
+
+// ---------- Scryer lookup (poster, overview, requester) ----------
+
+const normalise = (text) => (text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Best-effort match of a Silo item to a Scryer title, for poster/overview/requester. */
+async function findScryerTitle(name, year, kind) {
+  try {
+    const candidates = await findMonitoredTitles(name, 10);
+    const wantFacets = kind === 'movie' ? ['MOVIE'] : ['SERIES', 'ANIME'];
+    const match =
+      candidates.find((t) => wantFacets.includes(t.facet) && normalise(t.name) === normalise(name) && (!year || t.year === year)) ??
+      candidates.find((t) => wantFacets.includes(t.facet) && normalise(t.name) === normalise(name));
+    return match ? await fetchTitleSummary(match.id) : null;
+  } catch (error) {
+    console.warn(`Silo relay: Scryer lookup for "${name}" failed: ${error.message}`);
+    return null;
+  }
+}
+
+function requesterLine(title) {
+  if (!title) return null;
+  const request = approvedRequestsFor(title.id)[0];
+  if (request) return `-# Requested by <@${request.userId}>`;
+  const tag = title.tags?.find((t) => t.startsWith(config.requestUserTagPrefix) && !config.requestTags.includes(t));
+  return tag ? `-# Requested by @${tag.slice(config.requestUserTagPrefix.length)}` : null;
+}
+
+function clip(text, max) {
+  if (!text) return '';
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+// ---------- rendering ----------
+
+function headerFor(item) {
+  switch (item.kind) {
+    case 'movie':
+      return '### 🎬 New on Neilflix';
+    case 'episode': {
+      const count = item.episode_count ?? 1;
+      return `### 📺 New episode${count === 1 ? '' : 's'} on Neilflix`;
+    }
+    case 'audiobook':
+      return '### 🎧 New audiobook on Neilflix';
+    case 'ebook':
+      return '### 📖 New ebook on Neilflix';
+    default:
+      return '### ✨ New on Neilflix';
+  }
+}
+
+export async function renderContentItem(item, { test = false } = {}) {
+  const isEpisode = item.kind === 'episode';
+  const name = isEpisode ? item.series_title : item.title;
+  if (!name) return null;
+
+  const scryer = ['movie', 'episode'].includes(item.kind) ? await findScryerTitle(name, item.year, item.kind) : null;
+  const displayName = !isEpisode && item.year ? `${name} (${item.year})` : name;
+
+  const lines = [headerFor(item) + (test ? ' · 🧪 test' : ''), `**${displayName}**`];
+  if (isEpisode && item.episode_label) lines.push(item.episode_label);
+  if (item.author) lines.push(`by ${item.author}`);
+  if (item.kind === 'movie' && scryer?.overview) lines.push('', clip(scryer.overview, 350));
+  const requester = requesterLine(scryer);
+  if (requester) lines.push('', requester);
+
+  const posterUrl = scryer?.posterUrl ?? null;
+  const posters = await loadPosters([posterUrl], 'w250');
+  const poster = posters.ref(posterUrl);
+  const text = new TextDisplayBuilder().setContent(clip(lines.join('\n'), 3800));
+  const container = new ContainerBuilder().setAccentColor(ACCENT);
+  if (poster) {
+    container.addSectionComponents(
+      new SectionBuilder().addTextDisplayComponents(text).setThumbnailAccessory(new ThumbnailBuilder().setURL(poster)),
+    );
+  } else {
+    container.addTextDisplayComponents(text);
+  }
+  return withPosters({ flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } }, posters);
+}
+
+// ---------- event handling ----------
+
+export async function handleSiloEvent(client, body) {
+  logEvent(body);
+  const event = body?.event;
+
+  if (event === 'content.added') {
+    if (!config.siloReleasesChannelId) {
+      console.warn('Silo relay: content.added received but SILO_RELEASES_CHANNEL_ID is not set.');
+      return;
+    }
+    const channel = await client.channels.fetch(config.siloReleasesChannelId);
+    const items = (body.items ?? []).slice(0, MAX_ITEMS_PER_EVENT);
+    for (const item of items) {
+      try {
+        const payload = await renderContentItem(item, { test: Boolean(body.test) });
+        if (payload) await channel.send(payload);
+      } catch (error) {
+        console.error(`Silo relay: posting ${item.kind} "${item.title ?? item.series_title}" failed:`, error.message);
+      }
+    }
+    if ((body.items?.length ?? 0) > MAX_ITEMS_PER_EVENT) {
+      await channel.send({ content: `…and ${body.items.length - MAX_ITEMS_PER_EVENT} more added.` });
+    }
+    return;
+  }
+
+  console.log(`Silo relay: received "${event}" (not handled yet; saved to data/silo-events.jsonl).`);
+}
+
+// ---------- HTTP listener ----------
+
+function tokenMatches(candidate) {
+  const a = Buffer.from(candidate ?? '');
+  const b = Buffer.from(config.siloWebhookToken);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function startSiloRelay(client) {
+  if (!siloRelayEnabled()) return;
+
+  const server = http.createServer((req, res) => {
+    const [, prefix, token] = (req.url ?? '').split('?')[0].split('/');
+    if (req.method !== 'POST' || prefix !== 'silo' || !tokenMatches(token)) {
+      res.writeHead(404).end();
+      return;
+    }
+
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        res.writeHead(413).end();
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (res.headersSent) return;
+      let body;
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        res.writeHead(400).end();
+        return;
+      }
+      // Acknowledge straight away; Discord posting can be slow.
+      res.writeHead(204).end();
+      handleSiloEvent(client, body).catch((error) => console.error('Silo relay failed:', error));
+    });
+  });
+
+  server.listen(config.siloWebhookPort, () => {
+    console.log(`Silo relay listening on :${config.siloWebhookPort}/silo/<token>`);
+  });
+  server.on('error', (error) => console.error('Silo relay server error:', error.message));
+}

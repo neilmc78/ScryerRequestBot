@@ -64,6 +64,13 @@ export const config = {
   // DM the person who requested a title when it first lands.
   notifyRequesterOnImport: (process.env.NOTIFY_REQUESTER_ON_IMPORT ?? 'true').trim().toLowerCase() !== 'false',
 
+  // Silo relay: Silo posts its server-channel events (custom webhook) to
+  // http://<bot>:SILO_WEBHOOK_PORT/silo/SILO_WEBHOOK_TOKEN and the bot reposts them
+  // as itself. Leave the token empty to disable.
+  siloWebhookToken: process.env.SILO_WEBHOOK_TOKEN?.trim() || null,
+  siloWebhookPort: Number(process.env.SILO_WEBHOOK_PORT || 8787),
+  siloReleasesChannelId: process.env.SILO_RELEASES_CHANNEL_ID?.trim() || null,
+
   // Upcoming: a weekly "coming this week" post from Scryer's calendar. Uses the
   // container's time zone (set TZ, e.g. Europe/London). Day: 0 = Sunday … 6 = Saturday.
   upcomingChannelId: process.env.UPCOMING_CHANNEL_ID?.trim() || null,
