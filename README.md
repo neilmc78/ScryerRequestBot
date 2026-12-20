@@ -31,6 +31,14 @@ This fork adds three optional features, all switched on from `.env`:
   Send Messages in Threads, Embed Links, Attach Files, Read Message History and
   Manage Threads. Availability is tracked from Scryer's import history even if
   `NEW_RELEASES_CHANNEL_ID` is empty.
+- **Silo relay** (`SILO_WEBHOOK_TOKEN`): Silo's server-channel notifications
+  are sent to the bot (Silo custom webhook →
+  `http://<bot>:8787/silo/<token>`) and posted as NeilflixBot instead of as a
+  Silo webhook. `content.added` (new movies, episodes, audiobooks, ebooks) goes
+  to `SILO_RELEASES_CHANNEL_ID`, with poster, overview and requester looked up
+  in Scryer. Every event is saved to `data/silo-events.jsonl`, so more event
+  types can be added from real payloads. Publish the port in compose and turn on
+  Silo's "Allow webhooks to private addresses".
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
   can tell who asked for what.
