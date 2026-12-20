@@ -12,6 +12,7 @@ import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
 import { enqueue, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
+import { requesterLabel } from '../queue/forum.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -446,7 +447,7 @@ export async function handleModalSubmit(interaction) {
     await interaction.editReply(
       await renderNotice(
         [
-          `🕒 **${item.name}** was already requested by <@${existing.userId}> and ${state}.`,
+          `🕒 **${item.name}** was already requested by ${requesterLabel(existing)} and ${state}.`,
           existing.threadId ? `Follow it here: <#${existing.threadId}>` : null,
         ].filter(Boolean).join('\n'),
         item.imageUrl,

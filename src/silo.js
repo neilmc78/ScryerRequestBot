@@ -6,7 +6,7 @@ import { ContainerBuilder, MessageFlags, SectionBuilder, TextDisplayBuilder, Thu
 import { config } from './config.js';
 import { fetchTitleSummary, findMonitoredTitles } from './scryer.js';
 import { loadPosters, withPosters } from './images.js';
-import { approvedRequestsFor } from './queue/requests.js';
+import { approvedRequestsFor, recordSiloRequest, updateSiloRequest } from './queue/requests.js';
 
 /**
  * Silo relay: receives Silo's "custom webhook" server-channel events and posts
@@ -16,7 +16,10 @@ import { approvedRequestsFor } from './queue/requests.js';
  *   http://<bot host>:<SILO_WEBHOOK_PORT>/silo/<SILO_WEBHOOK_TOKEN>
  * and turn on "Allow webhooks to private addresses" in Silo.
  *
- * Handled: content.added (new movies / episodes / books) → SILO_RELEASES_CHANNEL_ID.
+ * Handled:
+ * - content.added (new movies / episodes / books) → SILO_RELEASES_CHANNEL_ID
+ * - request.submitted / approved / declined / fulfilled → the request forum post
+ *   (same Pending → Approved/Dismissed → Available tags as Discord requests)
  * Every event, handled or not, is appended to data/silo-events.jsonl so new
  * event types can be added from real payloads.
  */
@@ -154,6 +157,40 @@ export async function handleSiloEvent(client, body) {
       await channel.send({ content: `…and ${body.items.length - MAX_ITEMS_PER_EVENT} more added.` });
     }
     return;
+  }
+
+  if (event?.startsWith('request.') && body.request?.id != null) {
+    if (body.test) {
+      console.log(`Silo relay: ignoring test "${event}".`);
+      return;
+    }
+    const action = event.slice('request.'.length);
+    if (['submitted', 'created'].includes(action)) {
+      if (!body.request.title) {
+        console.warn(`Silo relay: "${event}" without a title; skipped.`);
+        return;
+      }
+      const request = await recordSiloRequest(client, body.request);
+      console.log(`Silo relay: request "${body.request.title}" by ${body.request.requester_name} → ${request.threadId ? `<#${request.threadId}>` : 'recorded (no forum)'}`);
+      return;
+    }
+    const state = {
+      approved: 'approved',
+      declined: 'dismissed',
+      denied: 'dismissed',
+      rejected: 'dismissed',
+      fulfilled: 'available',
+      available: 'available',
+    }[action];
+    if (state) {
+      let request = await updateSiloRequest(client, body.request.id, state);
+      if (!request && body.request.title) {
+        // Submitted before the relay was set up: create its post now, then move it on.
+        await recordSiloRequest(client, body.request);
+        request = await updateSiloRequest(client, body.request.id, state);
+      }
+      return;
+    }
   }
 
   console.log(`Silo relay: received "${event}" (not handled yet; saved to data/silo-events.jsonl).`);
