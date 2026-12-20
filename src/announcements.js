@@ -4,7 +4,8 @@ import { ContainerBuilder, MessageFlags, SectionBuilder, TextDisplayBuilder, Thu
 import { config } from './config.js';
 import { fetchCalendar, fetchImportHistory, fetchTitleSummary } from './scryer.js';
 import { loadPosters, withPosters } from './images.js';
-import { approvedAwaitingImport, approvedRequestsFor, markNotifiedAvailable } from './queue/requests.js';
+import { approvedRequestsFor, onTitleAvailable } from './queue/requests.js';
+import { forumEnabled } from './queue/forum.js';
 
 /**
  * Announcements, all from Scryer:
@@ -241,19 +242,6 @@ async function renderNewRelease(titleId, entry) {
   };
 }
 
-async function notifyRequesters(client, titleId, title) {
-  if (!config.notifyRequesterOnImport) return;
-  for (const request of approvedAwaitingImport(titleId)) {
-    try {
-      const user = await client.users.fetch(request.userId);
-      await user.send(`🍿 **${title.name}** is now on Neilflix. Enjoy!`);
-    } catch (error) {
-      console.warn(`Couldn't DM ${request.userId} that ${title.name} is available: ${error.message}`);
-    }
-    markNotifiedAvailable(request.id);
-  }
-}
-
 /** Posts every pending title that has been quiet for the settle window. */
 async function flushPending(client, { force = false } = {}) {
   const due = Object.entries(state.pending).filter(
@@ -261,18 +249,25 @@ async function flushPending(client, { force = false } = {}) {
   );
   if (!due.length) return;
 
-  const channel = await fetchTextChannel(client, config.newReleasesChannelId);
-  if (!channel) {
+  // The channel post is optional: imports are also tracked just to tell
+  // requesters (DM + forum post) when their title lands.
+  const channel = newReleasesEnabled() ? await fetchTextChannel(client, config.newReleasesChannelId) : null;
+  if (newReleasesEnabled() && !channel) {
     console.warn(`New releases channel ${config.newReleasesChannelId} is unavailable.`);
     return;
   }
 
   for (const [titleId, entry] of due) {
     try {
-      const rendered = await renderNewRelease(titleId, entry);
-      if (rendered) {
-        await channel.send(rendered.payload);
-        await notifyRequesters(client, titleId, rendered.title);
+      if (channel) {
+        const rendered = await renderNewRelease(titleId, entry);
+        if (rendered) {
+          await channel.send(rendered.payload);
+          await onTitleAvailable(client, titleId, rendered.title.name);
+        }
+      } else {
+        const title = await fetchTitleSummary(titleId);
+        if (title) await onTitleAvailable(client, titleId, title.name);
       }
       state.announced[titleId] = [...new Set([...(state.announced[titleId] ?? []), ...entry.keys])];
       delete state.pending[titleId];
@@ -394,9 +389,12 @@ async function checkUpcomingSchedule(client) {
 // ---------- start ----------
 
 export function startAnnouncements(client) {
-  if (newReleasesEnabled()) {
+  // Track imports if anything needs them: the channel, forum post status, or requester DMs.
+  if (newReleasesEnabled() || forumEnabled() || config.notifyRequesterOnImport) {
     console.log(
-      `New releases: <#${config.newReleasesChannelId}> (poll ${config.newReleasesPollMs / 60_000}m, settle ${config.newReleasesSettleMs / 60_000}m)`,
+      newReleasesEnabled()
+        ? `New releases: <#${config.newReleasesChannelId}> (poll ${config.newReleasesPollMs / 60_000}m, settle ${config.newReleasesSettleMs / 60_000}m)`
+        : `Tracking Scryer imports for request updates (poll ${config.newReleasesPollMs / 60_000}m); not posting new releases.`,
     );
     let running = false;
     const tick = async () => {
