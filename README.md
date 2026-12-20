@@ -22,6 +22,15 @@ This fork adds three optional features, all switched on from `.env`:
   the requester gets a DM either way. A title that is already waiting can't be
   requested twice. Managers' own requests skip the queue (`MANAGERS_SKIP_QUEUE`).
   Buttons keep working after a restart; the queue is saved in `data/requests.json`.
+- **Request forum** (`REQUEST_FORUM_CHANNEL_ID`): every request gets its own
+  bot-created forum post (title, poster, requester) tagged **Pending**, then
+  **Approved**/**Dismissed**, then **Available** when Scryer imports it. Someone
+  requesting a title that's already open is pointed at the existing post. The
+  bot creates the four tags if it has Manage Channels on the forum; otherwise
+  add them yourself. In the forum the bot needs View Channel, Send Messages,
+  Send Messages in Threads, Embed Links, Attach Files, Read Message History and
+  Manage Threads. Availability is tracked from Scryer's import history even if
+  `NEW_RELEASES_CHANNEL_ID` is empty.
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
   can tell who asked for what.

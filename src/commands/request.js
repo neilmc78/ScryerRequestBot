@@ -11,7 +11,7 @@ import {
 import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
-import { enqueue, findPending, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
+import { enqueue, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -438,21 +438,27 @@ export async function handleModalSubmit(interaction) {
     seasonsLabel ? `**Seasons:** ${seasonsLabel}` : null,
   ].filter((line) => line !== null);
 
+  // Someone already asked for this and it hasn't landed yet: point at that request.
+  const existing = findOpenRequest(item.facet, item.result);
+  if (existing) {
+    endSession(session);
+    const state = existing.status === 'pending' ? 'is waiting for approval' : "is approved and on its way";
+    await interaction.editReply(
+      await renderNotice(
+        [
+          `🕒 **${item.name}** was already requested by <@${existing.userId}> and ${state}.`,
+          existing.threadId ? `Follow it here: <#${existing.threadId}>` : null,
+        ].filter(Boolean).join('\n'),
+        item.imageUrl,
+      ),
+    );
+    return;
+  }
+
   // Friends' requests wait in the approval queue; nothing reaches Scryer yet.
   if (goesToQueue(interaction)) {
-    const existing = findPending(item.facet, item.result);
-    if (existing) {
-      endSession(session);
-      await interaction.editReply(
-        await renderNotice(
-          `🕒 **${item.name}** was already requested by <@${existing.userId}> and is waiting for approval.`,
-          item.imageUrl,
-        ),
-      );
-      return;
-    }
     try {
-      await enqueue(interaction.client, {
+      const queued = await enqueue(interaction.client, {
         user: interaction.user,
         guildId: interaction.guildId,
         facet: item.facet,
@@ -463,7 +469,12 @@ export async function handleModalSubmit(interaction) {
       endSession(session);
       await interaction.editReply(
         await renderNotice(
-          [`📨 **${item.name}** was requested by <@${interaction.user.id}> and is waiting for approval.`, ...detailLines, '', "-# You'll get a DM when it's approved."].join('\n'),
+          [
+            `📨 **${item.name}** was requested by <@${interaction.user.id}> and is waiting for approval.`,
+            ...detailLines,
+            '',
+            queued.threadId ? `Follow it here: <#${queued.threadId}>` : "-# You'll get a DM when it's approved.",
+          ].join('\n'),
           item.imageUrl,
         ),
       );
@@ -482,22 +493,24 @@ export async function handleModalSubmit(interaction) {
 
     endSession(session);
     requestEvents.emit('requested', { facet: item.facet, titleId: added.title.id });
-    if (!added.reusedExistingTitle) {
-      recordDirectAdd({
-        user: interaction.user,
-        guildId: interaction.guildId,
-        facet: item.facet,
-        result: item.result,
-        titleId: added.title.id,
-      });
-    }
+    const recorded = added.reusedExistingTitle
+      ? null
+      : await recordDirectAdd(interaction.client, {
+          user: interaction.user,
+          guildId: interaction.guildId,
+          facet: item.facet,
+          result: item.result,
+          labels,
+          titleId: added.title.id,
+        });
 
     const lines = [
       added.reusedExistingTitle
         ? `📚 **${item.name}** was already in Scryer.`
         : `✅ **${item.name}** was requested by <@${interaction.user.id}> and added to Scryer.`,
       ...detailLines,
-    ];
+      recorded?.threadId ? `\nFollow it here: <#${recorded.threadId}>` : null,
+    ].filter((line) => line !== null);
 
     await interaction.editReply(await renderNotice(lines.join('\n'), item.imageUrl));
   } catch (error) {

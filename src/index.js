@@ -5,6 +5,7 @@ import * as discovery from './commands/discovery.js';
 import * as forcesearch from './commands/forcesearch.js';
 import * as upcoming from './commands/upcoming.js';
 import { startAnnouncements } from './announcements.js';
+import { setupForum } from './queue/forum.js';
 import { handleFeedInteraction, isFeedInteraction, refreshFacet, startDailyRefresh } from './discovery/feed.js';
 import { handleSelectionInteraction, isSelectionInteraction } from './ui/selection.js';
 import { ROLE_NAMES, setupRoles } from './roles.js';
@@ -41,6 +42,7 @@ client.once(Events.ClientReady, async (ready) => {
     console.error('Failed to register slash commands:', error);
   }
   startDailyRefresh(client);
+  setupForum(client);
   startAnnouncements(client);
 });
 
