@@ -342,6 +342,37 @@ export async function recordSiloRequest(client, silo) {
   return request;
 }
 
+const normaliseName = (text) => (text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Called for each item in Silo's "content added" event: any open request for that
+ * title (from Discord or Silo, approved or still pending) becomes Available. This
+ * covers Silo requests, which Scryer's import tracking can't link to a title.
+ * @param {{ kind: string, tmdbId?: number|null, name: string, year?: number|null }} content
+ */
+export async function markAvailableFromContent(client, { kind, tmdbId, name, year }) {
+  const facets = kind === 'movie' ? ['MOVIE'] : ['SERIES', 'ANIME'];
+  const wanted = normaliseName(name);
+  const matches = Object.values(requests).filter((r) => {
+    if (r.notifiedAvailableAt || r.status === STATUS.DISMISSED || !facets.includes(r.facet)) return false;
+    if (tmdbId && r.result?.tmdbId) return Number(r.result.tmdbId) === Number(tmdbId);
+    return normaliseName(r.result?.name) === wanted && (!year || !r.result?.year || Number(r.result.year) === Number(year));
+  });
+
+  for (const request of matches) {
+    request.status = STATUS.APPROVED;
+    request.notifiedAvailableAt = new Date().toISOString();
+    if (!request.threadId && forumEnabled()) request.threadId = await createRequestPost(client, request, 'available');
+    else await updateRequestPost(client, request.threadId, 'available', `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+    save();
+    if (request.userId && config.notifyRequesterOnImport) {
+      await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+    }
+    console.log(`Request "${displayName(request)}" marked Available from Silo.`);
+  }
+  return matches.length;
+}
+
 /** Moves the request linked to a Silo request ID to approved / dismissed / available. */
 export async function updateSiloRequest(client, siloId, state) {
   const request = findBySiloId(siloId);
