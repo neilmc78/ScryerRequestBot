@@ -342,6 +342,15 @@ export async function recordSiloRequest(client, silo) {
   return request;
 }
 
+/** Creates the forum post for a request that never got one (e.g. the forum wasn't reachable then). */
+export async function ensureRequestPost(client, request) {
+  if (request.threadId || !forumEnabled()) return request.threadId ?? null;
+  const tag = request.status === STATUS.PENDING ? 'pending' : request.notifiedAvailableAt ? 'available' : 'approved';
+  request.threadId = await createRequestPost(client, request, tag);
+  save();
+  return request.threadId;
+}
+
 const normaliseName = (text) => (text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**

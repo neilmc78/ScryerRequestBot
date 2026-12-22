@@ -11,7 +11,7 @@ import {
 import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
-import { enqueue, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
+import { enqueue, ensureRequestPost, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
 import { forumEnabled, requesterLabel } from '../queue/forum.js';
 import {
   MAX_RESULTS,
@@ -510,6 +510,7 @@ async function submitRequest(interaction, session, item, picked) {
   const existing = findOpenRequest(item.facet, item.result);
   if (existing) {
     endSession(session);
+    await ensureRequestPost(interaction.client, existing);
     const state = existing.status === 'pending' ? 'is waiting for approval' : "is approved and on its way";
     await interaction.editReply(
       await renderNotice(
