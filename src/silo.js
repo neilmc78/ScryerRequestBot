@@ -6,7 +6,7 @@ import { ContainerBuilder, MessageFlags, SectionBuilder, TextDisplayBuilder, Thu
 import { config } from './config.js';
 import { fetchTitleSummary, findMonitoredTitles } from './scryer.js';
 import { loadPosters, withPosters } from './images.js';
-import { approvedRequestsFor, recordSiloRequest, updateSiloRequest } from './queue/requests.js';
+import { approvedRequestsFor, markAvailableFromContent, recordSiloRequest, updateSiloRequest } from './queue/requests.js';
 
 /**
  * Silo relay: receives Silo's "custom webhook" server-channel events and posts
@@ -139,6 +139,24 @@ export async function handleSiloEvent(client, body) {
   const event = body?.event;
 
   if (event === 'content.added') {
+    // Flip matching request posts to Available (Silo item IDs look like "movie-tmdb-940009").
+    if (!body.test) {
+      for (const item of body.items ?? []) {
+        if (!['movie', 'episode'].includes(item.kind)) continue;
+        const sourceId = item.kind === 'movie' ? item.item_id : item.series_id;
+        const tmdbId = Number(String(sourceId ?? '').match(/tmdb-(\d+)/)?.[1]) || null;
+        try {
+          await markAvailableFromContent(client, {
+            kind: item.kind,
+            tmdbId,
+            name: item.kind === 'movie' ? item.title : item.series_title,
+            year: item.kind === 'movie' ? item.year : null,
+          });
+        } catch (error) {
+          console.error(`Marking "${item.title ?? item.series_title}" available failed:`, error.message);
+        }
+      }
+    }
     if (!config.siloReleasesChannelId) {
       console.warn('Silo relay: content.added received but SILO_RELEASES_CHANNEL_ID is not set.');
       return;
