@@ -47,7 +47,7 @@ const SERIES_MONITOR_OPTIONS = [
 
 export const data = new SlashCommandBuilder()
   .setName('request')
-  .setDescription('Search Scryer for a movie or show and request it')
+  .setDescription(`Search for a movie or show and request it on ${config.brandName}`)
   .setContexts(InteractionContextType.Guild)
   .addStringOption((option) =>
     option
@@ -139,13 +139,13 @@ function buildDetails(item, session) {
 
   const options = session.state.options;
   if (result.existingTitleId) {
-    item.confirmDisabledReason = '📚 This title is already in Scryer.';
+    item.confirmDisabledReason = `📚 This title is already on ${config.brandName}.`;
   } else if (options && !options.libraries.some((library) => library.roots.length)) {
-    item.confirmDisabledReason = `⚠️ Scryer has no ${FACET_LABELS[item.facet].toLowerCase()} library with a root folder.`;
+    item.confirmDisabledReason = `⚠️ ${FACET_LABELS[item.facet]} requests aren't set up yet. Let an admin know.`;
   } else if (options && !options.qualityProfiles.length) {
-    item.confirmDisabledReason = '⚠️ Scryer has no quality profiles configured.';
+    item.confirmDisabledReason = "⚠️ Requests aren't set up yet. Let an admin know.";
   } else if (options && !allowedProfiles(options.qualityProfiles, session.state.isManager).length) {
-    item.confirmDisabledReason = '⚠️ None of the allowed quality profiles exist in Scryer. Ask a manager to check REQUEST_QUALITY_PROFILES.';
+    item.confirmDisabledReason = "⚠️ Requests aren't set up yet. Let an admin know.";
   } else {
     item.confirmDisabledReason = null;
   }
@@ -317,7 +317,7 @@ export async function execute(interaction) {
     results = await searchMetadata(query, facet, MAX_RESULTS);
   } catch (error) {
     console.error('Scryer search failed:', error);
-    await interaction.editReply(await renderNotice(`⚠️ Scryer search failed: ${error.message}`));
+    await interaction.editReply(await renderNotice("⚠️ Search isn't working right now. Try again in a bit."));
     return;
   }
 
@@ -362,7 +362,7 @@ export async function startRequestForResult(interaction, result, facet) {
     await onSelect(item, session);
   } catch (error) {
     console.error('Loading request options failed:', error);
-    item.confirmDisabledReason = `⚠️ Could not load request options: ${error.message}`;
+    item.confirmDisabledReason = "⚠️ Couldn't load this title right now. Try again in a bit.";
   }
   await interaction.editReply(await renderDetail(session, item));
 }
@@ -471,7 +471,10 @@ async function submitRequest(interaction, session, item, picked) {
     monitor: monitorLabel,
     seasons: seasonsLabel,
   };
-  const detailLines = [
+  // Users never pick these when the form is off, and the folder path means nothing to them.
+  const detailLines = !config.requestShowOptions
+    ? [seasonsLabel && seasonsLabel !== 'Whole show' ? `**Seasons:** ${seasonsLabel}` : null].filter(Boolean)
+    : [
     '',
     `**Quality Profile:** ${labels.profile}`,
     `**Root Folder:** \`${labels.root}\``,
@@ -522,7 +525,7 @@ async function submitRequest(interaction, session, item, picked) {
     } catch (error) {
       console.error('Queueing request failed:', error);
       await interaction.followUp({
-        content: `⚠️ Couldn't queue **${item.name}**: ${error.message}`,
+        content: `⚠️ Couldn't send your request for **${item.name}** right now. Try again in a bit, or let an admin know.`,
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -547,8 +550,8 @@ async function submitRequest(interaction, session, item, picked) {
 
     const lines = [
       added.reusedExistingTitle
-        ? `📚 **${item.name}** was already in Scryer.`
-        : `✅ **${item.name}** was requested by <@${interaction.user.id}> and added to Scryer.`,
+        ? `📚 **${item.name}** is already on ${config.brandName}.`
+        : `✅ **${item.name}** was requested by <@${interaction.user.id}> and added to ${config.brandName}.`,
       ...detailLines,
       recorded?.threadId ? `\nFollow it here: <#${recorded.threadId}>` : null,
     ].filter((line) => line !== null);
@@ -557,7 +560,7 @@ async function submitRequest(interaction, session, item, picked) {
   } catch (error) {
     console.error('Scryer addTitle failed:', error);
     await interaction.followUp({
-      content: `⚠️ Scryer couldn't add **${item.name}**: ${error.message}`,
+      content: `⚠️ Couldn't request **${item.name}** right now. Try again in a bit, or let an admin know.`,
       flags: MessageFlags.Ephemeral,
     });
   }

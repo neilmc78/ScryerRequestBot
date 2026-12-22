@@ -42,6 +42,9 @@ export const config = {
 
   // --- neilflixbot additions ---
 
+  // Name users see instead of "Scryer" (the backend they never see).
+  brandName: process.env.BRAND_NAME?.trim() || 'Neilflix',
+
   // Approval queue: when set, requests from non-managers are held here for a
   // manager to Approve/Dismiss instead of being added to Scryer straight away.
   requestQueueChannelId: process.env.REQUEST_QUEUE_CHANNEL_ID?.trim() || null,
