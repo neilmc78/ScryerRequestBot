@@ -45,7 +45,14 @@ This fork adds three optional features, all switched on from `.env`:
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
   can tell who asked for what.
-- **Quality allowlist** (`REQUEST_QUALITY_PROFILES`): non-managers only see these
+- **Scryer decides the settings**: by default there's no request form. Every
+  request uses Scryer's default library and root folder, that library's quality
+  profile, and is monitored (whole show for series). Set
+  `REQUEST_SHOW_OPTIONS=true` to bring the form back.
+- **Tags are defined automatically**: Scryer only accepts tags that exist in
+  Settings → Tags, so the bot creates `discord-request` and `discord-<username>`
+  on first use. If its key can't, the request still goes through without them.
+- **Quality allowlist** (form only) (`REQUEST_QUALITY_PROFILES`): non-managers only see these
   profiles in the request form, and the bot rejects anything else.
 - **Rules gate** (`RULES_CHANNEL_ID` + `MEMBER_ROLE_ID`): posts an **Accept rules**
   button under your rules that gives the member role. Hide the rest of the server
