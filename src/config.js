@@ -50,7 +50,10 @@ export const config = {
   requestForumChannelId: process.env.REQUEST_FORUM_CHANNEL_ID?.trim() || null,
   // Managers' own requests skip the queue (default true).
   managersSkipQueue: (process.env.MANAGERS_SKIP_QUEUE ?? 'true').trim().toLowerCase() !== 'false',
-  // Quality profiles (names or IDs) non-managers may pick. Empty = all.
+  // Show the quality / folder / monitoring form on Request. Off (default): every
+  // request uses Scryer's defaults (default library + root, library's profile, monitored).
+  requestShowOptions: (process.env.REQUEST_SHOW_OPTIONS ?? 'false').trim().toLowerCase() === 'true',
+  // With the form on: quality profiles (names or IDs) non-managers may pick. Empty = all.
   allowedQualityProfiles: list('REQUEST_QUALITY_PROFILES').map((value) => value.toLowerCase()),
   // Tags added to every title requested from Discord, plus `discord-<username>`.
   requestTags: list('REQUEST_TAGS').length ? list('REQUEST_TAGS') : ['discord-request'],

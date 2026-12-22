@@ -286,6 +286,16 @@ async function onConfirm(interaction, item, session) {
     await interaction.reply({ content: item.confirmDisabledReason, flags: MessageFlags.Ephemeral });
     return;
   }
+  if (!config.requestShowOptions) {
+    // No form: Scryer's defaults decide profile, folder and monitoring.
+    if (interaction.user.id !== session.userId) {
+      await interaction.reply({ content: "You can't submit someone else's request.", flags: MessageFlags.Ephemeral });
+      return;
+    }
+    touchSession(session);
+    await submitRequest(interaction, session, item, defaultChoice(session, item));
+    return;
+  }
   await interaction.showModal(buildRequestModal(session, item, hasAccess(interaction, Access.MANAGER)));
 }
 
@@ -399,6 +409,36 @@ export async function handleModalSubmit(interaction) {
     return;
   }
 
+  await submitRequest(interaction, session, item, {
+    libraryId,
+    rootFolderId,
+    qualityProfileId,
+    monitorType,
+    monitorValue: interaction.fields.getStringSelectValues('monitor')[0],
+    seasonNumbers,
+  });
+}
+
+/**
+ * Scryer's own defaults for a request: the default library and root folder, the
+ * library's quality profile, monitored (whole show for series).
+ */
+function defaultChoice(session, item) {
+  const { libraries, qualityProfiles } = session.state.options;
+  const library = defaultLibrary(libraries);
+  const root = library.roots.find((r) => r.isDefault) ?? library.roots[0];
+  const qualityProfileId = qualityProfiles.some((p) => p.id === library.qualityProfileId)
+    ? library.qualityProfileId
+    : qualityProfiles[0]?.id;
+  const monitorType = item.facet === 'MOVIE' ? 'MONITORED' : 'ALL_EPISODES';
+  return { libraryId: library.id, rootFolderId: root.id, qualityProfileId, monitorType, monitorValue: monitorType, seasonNumbers: null };
+}
+
+/** Adds or queues the request; `interaction` is the button press or modal submit. */
+async function submitRequest(interaction, session, item, picked) {
+  const { libraries, qualityProfiles } = session.state.options;
+  const { libraryId, rootFolderId, qualityProfileId, monitorType, monitorValue, seasonNumbers } = picked;
+
   await interaction.deferUpdate();
 
   const library = libraries.find((lib) => lib.id === libraryId);
@@ -407,7 +447,7 @@ export async function handleModalSubmit(interaction) {
 
   const monitorLabel =
     (item.facet === 'MOVIE' ? MOVIE_MONITOR_OPTIONS : SERIES_MONITOR_OPTIONS).find(
-      (option) => option.value === interaction.fields.getStringSelectValues('monitor')[0],
+      (option) => option.value === monitorValue,
     )?.label ?? monitorType;
   const seasonsLabel =
     item.facet === 'MOVIE'

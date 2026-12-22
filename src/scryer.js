@@ -202,6 +202,41 @@ const ACTIVITY_EVENTS = `query ActivityEvents($limit: Int!) {
   }
 }`;
 
+const TAG_DEFINITIONS = `query TagDefinitions { titleTagDefinitions { id label } }`;
+const CREATE_TAG = `mutation CreateTag($input: CreateTitleTagDefinitionInput!) {
+  createTitleTagDefinition(input: $input) { definition { id label } }
+}`;
+
+const knownTags = new Set();
+
+/**
+ * Scryer only accepts tags an admin has defined (Settings → Tags). Defines any
+ * missing ones first; returns the tags that exist, so a tag that can't be created
+ * (e.g. the API key lacks catalog-settings permission) is dropped instead of
+ * failing the whole request.
+ */
+export async function ensureTagsDefined(tags) {
+  const wanted = [...new Set(tags.map((t) => t.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean))];
+  if (wanted.every((t) => knownTags.has(t))) return wanted;
+
+  try {
+    const data = await gql(TAG_DEFINITIONS, {});
+    data.titleTagDefinitions.forEach((d) => knownTags.add(d.label));
+  } catch (error) {
+    console.warn('Could not list Scryer tags:', error.message);
+  }
+  for (const label of wanted.filter((t) => !knownTags.has(t))) {
+    try {
+      await gql(CREATE_TAG, { input: { label, description: 'Added by NeilflixBot for Discord requests' } });
+      knownTags.add(label);
+      console.log(`Defined Scryer tag "${label}".`);
+    } catch (error) {
+      console.warn(`Could not define Scryer tag "${label}"; requesting without it: ${error.message}`);
+    }
+  }
+  return wanted.filter((t) => knownTags.has(t));
+}
+
 const IMPORT_HISTORY = `query ImportHistory($limit: Int) {
   importHistory(limit: $limit) {
     id sourceTitle facet importType status decision titleId destPath createdAt finishedAt
@@ -364,7 +399,7 @@ export async function addTitle(result, choice) {
     facet,
     libraryId: choice.libraryId,
     monitored,
-    tags: choice.tags ?? [],
+    tags: choice.tags?.length ? await ensureTagsDefined(choice.tags) : [],
     options,
     externalIds: externalIdsFor(result, facet),
     smgId: result.smgId ?? undefined,
