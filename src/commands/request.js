@@ -12,7 +12,7 @@ import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
 import { enqueue, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
-import { requesterLabel } from '../queue/forum.js';
+import { forumEnabled, requesterLabel } from '../queue/forum.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -339,6 +339,27 @@ export async function execute(interaction) {
   session.message = await interaction.editReply(await renderSelection(session, 0));
 }
 
+/** Merges the matching metadata search result into `result` (IDs must agree). */
+async function enrichFromSearch(result, facet) {
+  try {
+    const matches = await searchMetadata(result.name, facet, 10);
+    const same = (a, b) => a != null && b != null && a !== '' && String(a) === String(b);
+    const match =
+      matches.find((m) => same(m.tmdbId, result.tmdbId) || same(m.tvdbId, result.tvdbId) || same(m.imdbId, result.imdbId)) ??
+      matches.find((m) => m.name?.toLowerCase() === result.name?.toLowerCase() && (!result.year || m.year === result.year));
+    if (!match) return result;
+    const merged = { ...match };
+    // Keep anything the discovery item already knew that the search lacks.
+    for (const [key, value] of Object.entries(result)) {
+      if (merged[key] == null || merged[key] === '' || (Array.isArray(merged[key]) && !merged[key].length)) merged[key] = value;
+    }
+    return merged;
+  } catch (error) {
+    console.warn(`Couldn't enrich "${result.name}" from metadata search: ${error.message}`);
+    return result;
+  }
+}
+
 /**
  * Starts a private (ephemeral) request for one already-known title, e.g. picked
  * from a discovery feed post: shows its detail view with the Request button.
@@ -347,6 +368,9 @@ export async function startRequestForResult(interaction, result, facet) {
   if (!(await requireAccess(interaction, Access.REQUEST))) return;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+  // Discovery items are thin (often no overview/runtime): fill them in from the
+  // same metadata search /request uses, so both paths show the same card.
+  result = await enrichFromSearch(result, facet);
   const item = toSelectionItem(result, 0, facet);
   const session = createSelectionSession({
     userId: interaction.user.id,
@@ -554,6 +578,9 @@ async function submitRequest(interaction, session, item, picked) {
         : `✅ **${item.name}** was requested by <@${interaction.user.id}> and added to ${config.brandName}.`,
       ...detailLines,
       recorded?.threadId ? `\nFollow it here: <#${recorded.threadId}>` : null,
+      recorded && !recorded.threadId && forumEnabled() && hasAccess(interaction, Access.MANAGER)
+        ? "-# ⚠️ Couldn't create the forum post; the bot's log says why."
+        : null,
     ].filter((line) => line !== null);
 
     await interaction.editReply(await renderNotice(lines.join('\n'), item.imageUrl));
