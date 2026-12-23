@@ -42,6 +42,13 @@ This fork adds three optional features, all switched on from `.env`:
   tags as Discord requests; a Discord request for a title already requested in
   Silo links to that post, and vice versa. Publish the port in compose and turn on
   Silo's "Allow webhooks to private addresses".
+- **Mod tools**: `/post` posts an announcement as the bot (card with a title,
+  or plain text; optional @here / @everyone) in any text or announcement
+  channel. To change one later, long-press / right-click it → Apps →
+  **Edit bot post**; edits never re-ping. Only managers (`MANAGER_ROLE_NAME`,
+  admins, the owner) can use them, and Discord hides both from anyone without
+  Manage Messages (adjust in Server Settings → Integrations → the bot). Pings
+  need the bot to have Mention Everyone in that channel.
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
   can tell who asked for what.
