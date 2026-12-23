@@ -49,6 +49,11 @@ This fork adds three optional features, all switched on from `.env`:
   admins, the owner) can use them, and Discord hides both from anyone without
   Manage Messages (adjust in Server Settings → Integrations → the bot). Pings
   need the bot to have Mention Everyone in that channel.
+- **`/promote user`** (or right-click a member → Apps → **Promote to Member**):
+  gives `REQUEST_ROLE_NAME` (e.g. Member) to someone who has accepted the rules
+  (`MEMBER_ROLE_ID`, e.g. Guest) and DMs them. Already a Member: nothing
+  changes; hasn't accepted yet: refused. Managers only; hidden by default from
+  anyone without Manage Roles.
 - **Request tags**: every title added from Discord is tagged `discord-request`
   (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
   can tell who asked for what.
