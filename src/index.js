@@ -5,6 +5,7 @@ import * as discovery from './commands/discovery.js';
 import * as forcesearch from './commands/forcesearch.js';
 import * as upcoming from './commands/upcoming.js';
 import * as post from './commands/post.js';
+import * as promote from './commands/promote.js';
 import { startAnnouncements } from './announcements.js';
 import { setupForum } from './queue/forum.js';
 import { startSiloRelay } from './silo.js';
@@ -14,11 +15,11 @@ import { ROLE_NAMES, setupRoles } from './roles.js';
 import { handleQueueInteraction, isQueueInteraction, queueEnabled } from './queue/requests.js';
 import { ensureRulesButton, handleRulesInteraction, isRulesInteraction, rulesGateEnabled } from './rulesGate.js';
 
-const commands = new Map([request, discovery, forcesearch, upcoming, post].map((command) => [command.data.name, command]));
+const commands = new Map([request, discovery, forcesearch, upcoming, post, promote].map((command) => [command.data.name, command]));
 
 async function registerCommands() {
   const rest = new REST().setToken(config.discordToken);
-  const body = [...[...commands.values()].map((command) => command.data.toJSON()), post.editData.toJSON()];
+  const body = [...[...commands.values()].map((command) => command.data.toJSON()), post.editData.toJSON(), promote.userContextData.toJSON()];
   const route = config.discordGuildId
     ? Routes.applicationGuildCommands(config.discordClientId, config.discordGuildId)
     : Routes.applicationCommands(config.discordClientId);
@@ -68,6 +69,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await commands.get(interaction.commandName)?.execute(interaction);
     } else if (interaction.isMessageContextMenuCommand() && interaction.commandName === post.editData.name) {
       await post.executeContext(interaction);
+    } else if (interaction.isUserContextMenuCommand() && interaction.commandName === promote.userContextData.name) {
+      await promote.executeUserContext(interaction);
     } else if (post.isPostModal(interaction)) {
       await post.handlePostModal(interaction);
     } else if (interaction.isMessageComponent() && isSelectionInteraction(interaction)) {
