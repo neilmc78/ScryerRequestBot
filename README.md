@@ -12,6 +12,30 @@ A Discord bot for your self-hosted [Scryer](https://github.com/scryer-media/scry
 
 The bot creates the **Scryer Request** and **Scryer Manager** roles itself. Admins can always use everything.
 
+## Server setup: `/setup`
+
+Owner/Administrator only. Give the bot **Administrator** while you run it
+(Discord won't let a bot grant permissions it doesn't have), then remove it.
+
+- **`/setup create brand:<name>`**: builds the whole layout: Guest / Member /
+  mod roles; START HERE (#rules, #announcements), CHAT (#general, requests
+  forum, #new-releases, voice), SUPPORT (#help, #server-status,
+  #request-queue); the permission matrix (everyone sees only rules and
+  announcements, Guest gets chat, Member gets requests and releases, mods get
+  the queue, the bot gets what it needs everywhere); forum tags; a generic
+  rules post (edit it with **Edit bot post**); a #server-status webhook; and an
+  optional bot nickname. Optional parts can be switched off. It previews first,
+  reuses anything that already exists (matched by name), and never deletes.
+- **`/setup adopt`**: point it at the channels and roles you already have; it
+  saves their IDs, adds the bot's own permissions and the forum tags, and
+  creates nothing (add `fix_permissions:true` to apply the standard matrix).
+- **`/setup repair`**: puts the standard permissions back on everything saved.
+
+Everything is saved to `data/settings.json`, which overrides the matching
+`.env` values (brand, role names, channel and role IDs); the bot restarts to
+apply it (Docker's restart policy brings it back). `.env` then only needs the
+Discord token/IDs, the Scryer URL and key, and the Silo token.
+
 ## Approval queue, tags and rules gate
 
 This fork adds three optional features, all switched on from `.env`:
