@@ -1,12 +1,16 @@
 services:
-  scryer-request-bot:
-    image: ghcr.io/crypticzxi/scryerrequestbot:latest
+  neilflixbot:
+    image: ghcr.io/neilmc78/scryerrequestbot:latest
     # To build from source instead, comment out "image" above and uncomment:
     # build: .
-    container_name: scryer-request-bot
+    container_name: neilflixbot
+    # Must stay on: /setup restarts the bot to apply new settings.
     restart: unless-stopped
     env_file: .env
     environment:
       DATA_DIR: /app/data
     volumes:
       - ./data:/app/data
+    # Silo relay: uncomment to receive Silo webhooks (see README).
+    # ports:
+    #   - "8787:8787"

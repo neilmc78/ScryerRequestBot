@@ -1,184 +1,197 @@
-# Scryer Request Bot
+# Scryer Request Bot (neilflixbot fork)
 
-A Discord bot for your self-hosted [Scryer](https://github.com/scryer-media/scryer). Your friends can request movies, TV shows and anime from Discord, browse what's new, and managers can kick off searches.
+A Discord bot for a self-hosted [Scryer](https://github.com/scryer-media/scryer) media server. Friends request movies, TV and anime from Discord, every request gets its own forum post that follows it from **Pending** to **Available**, new arrivals are announced, and mods approve requests from one queue. It can also relay [Silo](#silo-relay-optional) notifications so they appear as the bot instead of as a webhook.
 
-## What you get
+Users only ever see your **brand name** (e.g. "Neilflix"), never "Scryer".
+
+- [What it does](#what-it-does)
+- [Commands](#commands)
+- [Install](#install)
+- [Initial setup in Discord](#initial-setup-in-discord)
+- [Silo relay (optional)](#silo-relay-optional)
+- [Configuration reference](#configuration-reference)
+- [Updating](#updating)
+- [Troubleshooting](#troubleshooting)
+
+## What it does
+
+- **Requests:** `/request` searches Scryer's metadata and adds the title using Scryer's defaults (default library and root folder, that library's quality profile, monitored). Users don't choose any of that. Every title requested from Discord is tagged `discord-request` and `discord-<username>` in Scryer; the bot creates those tags in Scryer if they don't exist yet.
+- **Approval queue:** requests from Members go to a mods-only `#request-queue` card with **Approve** / **Dismiss**. Nothing reaches Scryer until a mod approves. Mods' and admins' own requests skip the queue. Silo requests that need approval also get a card there, with an **Approve in Silo** link.
+- **Request forum:** each request gets a bot-created forum post tagged **Pending → Approved / Dismissed → Available**. Asking for a title that's already open points to the existing post. Members can comment but not create posts.
+- **Requester DMs:** the requester is told when their request is approved, dismissed, and when it's on the server.
+- **New releases and upcoming:** new arrivals are posted with posters (season drops are batched into one post, upgrades are skipped), and a weekly "Coming to <brand>" list is posted from Scryer's calendar.
+- **Discovery feeds:** trending / popular / top-rated lists from Scryer's Discovery page, with a request button on each.
+- **Rules gate:** an **Accept rules** button under your rules gives the Guest role, which unlocks the server.
+- **Mod tools:** post and edit announcements as the bot, and promote Guests to Members.
+- **Server setup:** `/setup` builds the whole Discord layout (roles, channels, permissions, forum tags, rules post) or adopts the one you already have.
+
+## Commands
+
+**Who's who:** *Member* is the role in `REQUEST_ROLE_NAME` (default after setup: `Member`). *Mods* are the role in `MANAGER_ROLE_NAME` (default after setup: `mod`), plus anyone with Administrator and the server owner.
 
 | Command | Who | What it does |
 |---|---|---|
-| `/request` | Scryer Request | Search for a movie, show or anime, pick it, choose quality / folder / monitoring / seasons, and it's added to Scryer. |
-| `/discovery` | Scryer Manager | Pick a channel and the bot posts **Movies**, **TV Shows** and **Anime** feeds from Scryer's Discovery page. They refresh daily and after every request, and anyone with Scryer Request can request straight from them. |
-| `/forcesearch` | Scryer Manager | Tell Scryer to search for everything missing, or for one title (`query`), and see what it grabbed. |
+| `/request` | Members | Search for a movie, show or anime and request it. Only works in the channels you allow (normally #general). |
+| `/upcoming [days]` | Members | Privately shows what's coming in the next 7 days (or `days`). Mods can add `post:true` to post the weekly list now. |
+| `/discovery channel:#…` | Mods | Choose the channel and which discovery feeds (movies, TV, anime; trending / popular / top rated) are posted. |
+| `/forcesearch [query]` | Mods | Make Scryer search for everything missing, or one title. |
+| `/post [channel] [style] [ping]` | Mods | Post an announcement as the bot: a **Card** (title + text) or **Plain text**, optionally pinging @here or @everyone. |
+| **Edit bot post** | Mods | Long-press / right-click a message the bot posted → **Apps** → **Edit bot post**. Edits never re-ping. |
+| `/promote user:@…` | Mods | Give someone who has accepted the rules (Guest) the Member role, and DM them. Already a Member: nothing changes. |
+| **Promote to Member** | Mods | The same, from long-press / right-click on a member → **Apps**. |
+| `/setup create` · `adopt` · `repair` | Owner / Administrators | Build, adopt or repair the server layout. See [Initial setup](#initial-setup-in-discord). |
 
-The bot creates the **Scryer Request** and **Scryer Manager** roles itself. Admins can always use everything.
+Discord hides the mod commands from people without the matching permission (Manage Messages for `/post`, Manage Roles for `/promote`, Administrator for `/setup`). To let your mod role see them without those permissions, go to **Server Settings → Integrations → the bot → Manage** and allow the role. The bot checks access itself every time either way.
 
-## Server setup: `/setup`
+## Install
 
-Owner/Administrator only. Give the bot **Administrator** while you run it
-(Discord won't let a bot grant permissions it doesn't have), then remove it.
+### 1. Create the Discord bot
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application**. Name it whatever your users should see (e.g. *NeilflixBot*); upload an icon under **General Information**.
+2. Copy the **Application ID**.
+3. **Bot** → **Reset Token** → copy the token (keep it secret). Under *Privileged Gateway Intents* you can leave everything off.
+4. Keep **Public Bot** off so only you can add it.
+5. **OAuth2 → URL Generator**: scopes `bot` and `applications.commands`. Paste this permissions integer, or tick the boxes below:
 
-- **`/setup create brand:<name>`**: builds the whole layout: Guest / Member /
-  mod roles; START HERE (#rules, #announcements), CHAT (#general, requests
-  forum, #new-releases, voice), SUPPORT (#help, #server-status,
-  #request-queue); the permission matrix (everyone sees only rules and
-  announcements, Guest gets chat, Member gets requests and releases, mods get
-  the queue, the bot gets what it needs everywhere); forum tags; a generic
-  rules post (edit it with **Edit bot post**); a #server-status webhook; and an
-  optional bot nickname. Optional parts can be switched off. It previews first,
-  reuses anything that already exists (matched by name), and never deletes.
-- **`/setup adopt`**: point it at the channels and roles you already have; it
-  saves their IDs, adds the bot's own permissions and the forum tags, and
-  creates nothing (add `fix_permissions:true` to apply the standard matrix).
-- **`/setup repair`**: puts the standard permissions back on everything saved.
+   `292326460480`: View Channels, Send Messages, Send Messages in Threads, Embed Links, Attach Files, Read Message History, Add Reactions, Mention Everyone, Manage Roles, Manage Threads
 
-Everything is saved to `data/settings.json`, which overrides the matching
-`.env` values (brand, role names, channel and role IDs); the bot restarts to
-apply it (Docker's restart policy brings it back). `.env` then only needs the
-Discord token/IDs, the Scryer URL and key, and the Silo token.
-
-## Approval queue, tags and rules gate
-
-This fork adds three optional features, all switched on from `.env`:
-
-- **Approval queue** (`REQUEST_QUEUE_CHANNEL_ID`): requests from people without
-  **Scryer Manager** are posted to a managers-only channel with **Approve** /
-  **Dismiss** buttons. Nothing is added to Scryer until a manager approves, and
-  the requester gets a DM either way. A title that is already waiting can't be
-  requested twice. Managers' own requests skip the queue (`MANAGERS_SKIP_QUEUE`).
-  Buttons keep working after a restart; the queue is saved in `data/requests.json`.
-- **Request forum** (`REQUEST_FORUM_CHANNEL_ID`): every request gets its own
-  bot-created forum post (title, poster, requester) tagged **Pending**, then
-  **Approved**/**Dismissed**, then **Available** when Scryer imports it. Someone
-  requesting a title that's already open is pointed at the existing post. The
-  bot creates the four tags if it has Manage Channels on the forum; otherwise
-  add them yourself. In the forum the bot needs View Channel, Send Messages,
-  Send Messages in Threads, Embed Links, Attach Files, Read Message History and
-  Manage Threads. Availability is tracked from Scryer's import history even if
-  `NEW_RELEASES_CHANNEL_ID` is empty.
-- **Silo relay** (`SILO_WEBHOOK_TOKEN`): Silo's server-channel notifications
-  are sent to the bot (Silo custom webhook →
-  `http://<bot>:8787/silo/<token>`) and posted as the bot instead of as a
-  Silo webhook. `content.added` (new movies, episodes, audiobooks, ebooks) goes
-  to `SILO_RELEASES_CHANNEL_ID`, with poster, overview and requester looked up
-  in Scryer. Every event is saved to `data/silo-events.jsonl`, so more event
-  types can be added from real payloads. Silo requests still pending after `SILO_QUEUE_DELAY_SECONDS` also get a card in
-  the approval queue with an **Approve in Silo** link (`SILO_REQUESTS_URL`); the
-  card follows Silo's approve/decline/fulfil events. Silo requests (`request.submitted`,
-  `approved`, `declined`, `fulfilled`) get a forum post with the same status
-  tags as Discord requests; a Discord request for a title already requested in
-  Silo links to that post, and vice versa. Publish the port in compose and turn on
-  Silo's "Allow webhooks to private addresses".
-- **Mod tools**: `/post` posts an announcement as the bot (card with a title,
-  or plain text; optional @here / @everyone) in any text or announcement
-  channel. To change one later, long-press / right-click it → Apps →
-  **Edit bot post**; edits never re-ping. Only managers (`MANAGER_ROLE_NAME`,
-  admins, the owner) can use them, and Discord hides both from anyone without
-  Manage Messages (adjust in Server Settings → Integrations → the bot). Pings
-  need the bot to have Mention Everyone in that channel.
-- **`/promote user`** (or right-click a member → Apps → **Promote to Member**):
-  gives `REQUEST_ROLE_NAME` (e.g. Member) to someone who has accepted the rules
-  (`MEMBER_ROLE_ID`, e.g. Guest) and DMs them. Already a Member: nothing
-  changes; hasn't accepted yet: refused. Managers only; hidden by default from
-  anyone without Manage Roles.
-- **Request tags**: every title added from Discord is tagged `discord-request`
-  (`REQUEST_TAGS`) and `discord-<username>`, so Scryer rules, lists and filters
-  can tell who asked for what.
-- **Scryer decides the settings**: by default there's no request form. Every
-  request uses Scryer's default library and root folder, that library's quality
-  profile, and is monitored (whole show for series). Set
-  `REQUEST_SHOW_OPTIONS=true` to bring the form back.
-- **Tags are defined automatically**: Scryer only accepts tags that exist in
-  Settings → Tags, so the bot creates `discord-request` and `discord-<username>`
-  on first use. If its key can't, the request still goes through without them.
-- **Quality allowlist** (form only) (`REQUEST_QUALITY_PROFILES`): non-managers only see these
-  profiles in the request form, and the bot rejects anything else.
-- **Rules gate** (`RULES_CHANNEL_ID` + `MEMBER_ROLE_ID`): posts an **Accept rules**
-  button under your rules that gives the member role. Hide the rest of the server
-  from `@everyone` and open it to that role. The bot's role must sit above the
-  member role.
-
-- **New releases** (`NEW_RELEASES_CHANNEL_ID`): polls Scryer's import history and
-  posts what's just landed, with poster and who requested it. A show's episodes
-  are gathered until none have arrived for `NEW_RELEASES_SETTLE_MINUTES`, so a
-  season drop is one post (`S05E01–E08`). Upgrades and repacks of something
-  already posted are skipped. The requester gets a DM when their title first
-  lands. On first start it only records existing imports, so it never back-fills.
-- **Upcoming** (`UPCOMING_CHANNEL_ID`): every `UPCOMING_DAY` at `UPCOMING_HOUR`
-  (container `TZ`) posts the next `UPCOMING_DAYS` days from Scryer's calendar,
-  grouped by day. `/upcoming` shows the same list privately to anyone, and
-  managers can `/upcoming post:true` to post it now.
-
-The queue channel needs the bot to have View Channel, Send Messages, Embed Links
-and Attach Files. For DMs, members need "Direct messages from server members" on.
-
-## Setup (about 5 minutes)
-
-### 1. Make the Discord bot
-1. Go to https://discord.com/developers/applications → **New Application**.
-2. Copy the **Application ID** from *General Information*.
-3. Open **Bot** → **Reset Token** → copy the token.
-4. Open **OAuth2 → URL Generator**:
-   - Scopes: `bot`, `applications.commands`
-   - Bot permissions: `View Channels`, `Send Messages`, `Attach Files`, `Embed Links`, `Manage Roles`
-5. Open the generated link and add the bot to your server.
+6. Open the generated link and add the bot to your server.
 
 ### 2. Get a Scryer API key
-In Scryer go to **Settings → API Keys** and create one. It starts with `ska`.
+In Scryer, open your **Profile** (the user menu, top right) → **API keys** → create one, signed in as an admin. It starts with `ska`. Pick a long expiry: when the key expires, the bot stops working.
 
-### 3. Configure
-Copy `.env.example` to `.env` and fill in:
+### 3. Create the container
+On a Docker host (e.g. a small Proxmox LXC with Docker; 1 core and 512 MB is plenty):
+
+```bash
+mkdir -p /opt/neilflixbot/data && cd /opt/neilflixbot
+chown 1000:1000 data            # the image runs as uid 1000
+curl -fsSL -o .env https://raw.githubusercontent.com/neilmc78/ScryerRequestBot/main/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/neilmc78/ScryerRequestBot/main/docker-compose.yml
+chmod 600 .env
+```
+
+### 4. Fill in `.env`
+Only these are needed to start. Everything server-specific (brand, roles, channels) is filled in by `/setup` later.
 
 ```env
 DISCORD_TOKEN=your-bot-token
 DISCORD_CLIENT_ID=your-application-id
 DISCORD_GUILD_ID=your-server-id
-SCRYER_URL=http://localhost:8080
+SCRYER_URL=http://192.168.1.20:8080
 SCRYER_API_TOKEN=ska...
+TZ=Europe/London
 ```
 
-To get IDs like `DISCORD_GUILD_ID`, turn on *Developer Mode* in Discord (Settings → Advanced), then right-click your server → **Copy Server ID**.
+For IDs, turn on **Settings → Advanced → Developer Mode** in Discord, then right-click / long-press your server → **Copy Server ID**. `SCRYER_URL` must be reachable from the bot's container (test with `curl http://…/graphql`).
 
-### 4. Run it
-
-With Node.js 22+:
-
+### 5. Start it
 ```bash
-npm install
-npm start
+docker compose up -d && docker compose logs -f
+```
+A healthy start logs `Logged in as …` and `Registered 9 command(s) in guild …`.
+
+Without Docker: Node.js 22+, then `npm install && npm start`.
+
+## Initial setup in Discord
+
+### New server, or starting fresh: `/setup create`
+1. In **Server Settings → Roles**, give the bot's role **Administrator** for now. (Discord won't let a bot grant permissions it doesn't have.)
+2. Run `/setup create brand:Neilflix`. Optional: `bot_nickname`, role names (`guest_role`, `member_role`, `mod_role`; default Guest / Member / mod), and switches for the `forum`, `queue`, `releases` channel and `silo` (new releases from the Silo relay instead of Scryer).
+3. Check the preview: ➕ means it will be created, ♻️ means an existing one will be used. Press **Create**.
+4. It builds:
+   - **Roles:** Guest (accepted the rules), Member (can request), mod (can approve).
+   - **START HERE:** #rules and #announcements (everyone can read, nobody can post).
+   - **CHAT:** #general (Guest and Member), the **requests** forum (Members read and comment; only the bot posts), #new-releases (Members, read-only), Voice Chat.
+   - **SUPPORT:** #help, #server-status (Members, read-only), #request-queue (mods only).
+   - The bot's own permissions on every channel it uses, the forum's status tags, a generic **rules** post (change it with **Edit bot post**), and a **#server-status webhook** whose URL is shown to you privately (for Uptime Kuma or similar).
+5. The settings are saved to `data/settings.json` and the bot restarts by itself. After the restart it posts the **Accept rules** button under the rules.
+6. Take **Administrator** off the bot's role again.
+7. Run `/discovery channel:#general` (or another channel) to add discovery feeds, if you want them.
+
+Running `create` again only adds what's missing. It never deletes anything, and it only changes the bot's own permissions on channels that already exist.
+
+### Server you've already set up by hand: `/setup adopt`
+Give the bot Administrator, then point it at what you have:
+
+```
+/setup adopt brand:Neilflix rules:#rules general:#general
+  guest_role:@Guest member_role:@Member mod_role:@mod
+  requests_forum:#requests request_queue:#request-queue new_releases:#new-releases
+  server_status:#server-status announcements:#announcements help:#help silo:true
 ```
 
-Or with Docker, using the prebuilt image (amd64 + arm64). Put your `.env` next to [`docker-compose.yml`](docker-compose.yml), then run:
+It saves those IDs, adds the bot's own permissions and any missing forum tags, and creates nothing. Your existing permissions are left alone unless you add `fix_permissions:true`. Press **Save**, and the bot restarts with the new settings. Then remove Administrator from the bot.
 
-```bash
-docker compose up -d
-```
+### Put permissions back later: `/setup repair`
+Reapplies the standard permissions to every channel saved by setup (other roles' overrides are left alone). Needs Administrator on the bot while it runs.
 
-Or without compose:
+### Day to day
+- New people join, read #rules and hit **Accept rules**, which makes them **Guest** (chat only).
+- `/promote` gives them **Member** when they should be able to request.
+- Mods are added by hand.
 
-```bash
-docker run -d --name scryer-request-bot --restart unless-stopped --env-file .env -e DATA_DIR=/app/data -v ./data:/app/data ghcr.io/crypticzxi/scryerrequestbot:latest
-```
+## Silo relay (optional)
 
-To update: `docker compose pull && docker compose up -d`.
+Silo can send its notifications (new content, request submitted / approved / declined / fulfilled) to the bot, which posts them as itself and keeps the request forum and queue in sync.
 
-### 5. In Discord
-1. Give people the **Scryer Request** role, and yourself or your mods **Scryer Manager**.
-2. Run `/discovery channel:#discovery` and pick which feeds you want.
-3. Try `/request`.
+1. Generate a token on the bot's host: `openssl rand -hex 24`, and set `SILO_WEBHOOK_TOKEN` in `.env`.
+2. Publish the port in `docker-compose.yml` (uncomment `ports: - "8787:8787"`) and restart.
+3. Silo only accepts HTTPS webhook URLs, so give the bot one. The simplest is Tailscale Serve on the bot's host: `tailscale serve --bg --https=443 http://127.0.0.1:8787` gives `https://<host>.<tailnet>.ts.net`. In Silo, turn on **Allow webhooks to private addresses**.
+4. In Silo → Notifications → **Server channels**, add a **generic** (custom) webhook: `https://<bot address>/silo/<token>`, and tick the events you want. If Silo refuses to save a private address, save it with a public URL (e.g. webhook.site) first, then **Edit** it to the bot's address.
+5. Set `SILO_REQUESTS_URL` to Silo's request approval page so queue cards get an **Approve in Silo** button.
+6. Use `/setup … silo:true` so new releases come from Silo (`SILO_RELEASES_CHANNEL_ID`) rather than the bot's own Scryer import posts. Don't run both, or every title is posted twice.
 
-## Optional settings
+Every Silo event is also saved to `data/silo-events.jsonl`, which is useful for checking what Silo sent.
 
-| Setting | Default | What it does |
+## Configuration reference
+
+**Where settings live:** `data/settings.json` is written by `/setup` and overrides the matching `.env` values. Anything not in it falls back to `.env`. Keep secrets in `.env`.
+
+| Set by `/setup` (or `.env`) | What it is |
+|---|---|
+| `BRAND_NAME` | Name users see (default `Media`) |
+| `REQUEST_ROLE_NAME` / `MANAGER_ROLE_NAME` | Member and mod role names |
+| `MEMBER_ROLE_ID` | Role the Accept button gives (Guest) |
+| `RULES_CHANNEL_ID` | Where the Accept button goes |
+| `REQUEST_CHANNEL_IDS` | Where `/request` works (comma-separated; empty = anywhere) |
+| `REQUEST_FORUM_CHANNEL_ID` | The requests forum |
+| `REQUEST_QUEUE_CHANNEL_ID` | The approval queue (empty = no approval; requests go straight to Scryer) |
+| `NEW_RELEASES_CHANNEL_ID` | New releases from Scryer imports (leave empty when Silo posts them) |
+| `SILO_RELEASES_CHANNEL_ID` | New releases from the Silo relay |
+| `UPCOMING_CHANNEL_ID` | Weekly "Coming to <brand>" post |
+
+| `.env` only | Default | What it does |
 |---|---|---|
-| `REQUEST_CHANNEL_IDS` | any channel | Only allow `/request` in these channels (comma-separated IDs) |
-| `DISCOVERY_REFRESH_HOURS` | `24` | How often the discovery feeds refresh |
-| `DISCOVERY_MAX_ITEMS` | `50` | Titles per feed (5 per page) |
-| `SCRYER_LANGUAGE` | `eng` | Metadata language |
-| `REQUEST_ROLE_NAME` / `MANAGER_ROLE_NAME` | `Scryer Request` / `Scryer Manager` | Use different role names |
+| `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID` | | Bot credentials and your server's ID |
+| `SCRYER_URL`, `SCRYER_API_TOKEN`, `SCRYER_LANGUAGE` | `eng` | Scryer connection |
+| `TZ` | UTC | Time zone for scheduled posts, e.g. `Europe/London` |
+| `MANAGERS_SKIP_QUEUE` | `true` | Mods' own requests skip the approval queue |
+| `REQUEST_SHOW_OPTIONS` | `false` | Show the quality / folder / monitoring form on Request |
+| `REQUEST_QUALITY_PROFILES` | all | With the form on: profiles non-mods may pick |
+| `REQUEST_TAGS`, `REQUEST_USER_TAG_PREFIX` | `discord-request`, `discord-` | Scryer tags added to Discord requests |
+| `NEW_RELEASES_POLL_MINUTES`, `NEW_RELEASES_SETTLE_MINUTES` | `5`, `20` | How often imports are checked; how long a show waits for more episodes before posting |
+| `NOTIFY_REQUESTER_ON_IMPORT` | `true` | DM requesters when their title lands |
+| `UPCOMING_DAY`, `UPCOMING_HOUR`, `UPCOMING_DAYS`, `UPCOMING_MONITORED_ONLY` | `1`, `9`, `7`, `true` | Weekly list: Monday 09:00, 7 days, monitored titles only |
+| `SILO_WEBHOOK_TOKEN`, `SILO_WEBHOOK_PORT` | –, `8787` | Silo relay (empty token = off) |
+| `SILO_QUEUE_DELAY_SECONDS`, `SILO_REQUESTS_URL` | `15`, – | When Silo requests get a queue card; the Approve-in-Silo link |
+| `RULES_BUTTON_TEXT` | | Text above the Accept button |
+| `DISCOVERY_REFRESH_HOURS`, `DISCOVERY_MAX_ITEMS` | `24`, `50` | Discovery feed refresh and size |
+| `SESSION_TTL_MINUTES` | `15` | How long a `/request` search stays open |
+
+## Updating
+
+Every merge to `main` publishes `ghcr.io/neilmc78/scryerrequestbot:latest` (GitHub Actions must be enabled on the fork, and the package must be public or you must `docker login ghcr.io`).
+
+```bash
+cd /opt/neilflixbot && docker compose pull && docker compose up -d
+```
 
 ## Troubleshooting
 
-- **Commands don't show up:** set `DISCORD_GUILD_ID`. Without it, Discord can take up to an hour to show the commands.
-- **Roles weren't created:** the bot needs **Manage Roles**. You can also create the two roles yourself with those exact names.
-- **No posters:** the bot needs **Attach Files** in that channel.
-- **"Could not reach Scryer":** check `SCRYER_URL`. In Docker, use Scryer's container name instead of `localhost`, e.g. `http://scryer:8080`.
+- **"Missing Access" in the logs:** the bot can't see that channel. Give the bot's role View Channel (and Send Messages, Embed Links, Attach Files) on it, or run `/setup repair`. Remember that a channel's `@everyone` deny also applies to the bot unless the bot has its own allow.
+- **Commands missing or old commands showing:** set `DISCORD_GUILD_ID`. Leftover global commands from another tool can be cleared with `curl -X PUT -H "Authorization: Bot $DISCORD_TOKEN" -H "Content-Type: application/json" -d '[]' https://discord.com/api/v10/applications/$DISCORD_CLIENT_ID/commands`.
+- **Accept button doesn't appear / doesn't give the role:** the bot's role must be **above** Guest and Member in Server Settings → Roles, with Manage Roles.
+- **No forum posts:** the bot needs View Channel, Send Messages (Create Posts), Send Messages in Posts, Embed Links, Attach Files and Manage Posts in the forum.
+- **"Could not reach Scryer":** check `SCRYER_URL` from inside the container. One-off timeouts while Scryer is busy are retried automatically.
+- **Scryer rejects a tag:** the API key's user needs permission to manage catalog settings so the bot can create the `discord-…` tags; otherwise requests go through without them.
+- **Messages say "Media":** set the brand with `/setup` or `BRAND_NAME`.
