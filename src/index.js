@@ -12,7 +12,7 @@ import { startSiloRelay } from './silo.js';
 import { handleFeedInteraction, isFeedInteraction, refreshFacet, startDailyRefresh } from './discovery/feed.js';
 import { handleSelectionInteraction, isSelectionInteraction } from './ui/selection.js';
 import { ROLE_NAMES, setupRoles } from './roles.js';
-import { handleQueueInteraction, isQueueInteraction, queueEnabled } from './queue/requests.js';
+import { handleQueueInteraction, isQueueInteraction, queueEnabled, syncSiloQueueCards } from './queue/requests.js';
 import { ensureRulesButton, handleRulesInteraction, isRulesInteraction, rulesGateEnabled } from './rulesGate.js';
 
 const commands = new Map([request, discovery, forcesearch, upcoming, post, promote].map((command) => [command.data.name, command]));
@@ -48,6 +48,7 @@ client.once(Events.ClientReady, async (ready) => {
   setupForum(client);
   startAnnouncements(client);
   startSiloRelay(client);
+  syncSiloQueueCards(client);
 });
 
 // A new request changes what's "new" for that media type, so refresh its feed (debounced).

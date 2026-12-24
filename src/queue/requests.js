@@ -131,19 +131,28 @@ async function renderCard(request) {
   const poster = posters.ref(request.result.posterUrl);
   const ts = (iso) => `<t:${Math.floor(new Date(iso).getTime() / 1000)}:R>`;
 
-  const statusLine = {
+  const silo = request.source === 'silo';
+  const statusLine = silo
+    ? request.notifiedAvailableAt
+      ? `🍿 **Available** ${ts(request.notifiedAvailableAt)}`
+      : {
+          [STATUS.PENDING]: `🕒 **Waiting for approval in Silo** · requested ${ts(request.createdAt)}`,
+          [STATUS.APPROVED]: `✅ **Approved in Silo** ${ts(request.decidedAt)}`,
+          [STATUS.DISMISSED]: `🚫 **Declined in Silo** ${ts(request.decidedAt)}`,
+        }[request.status]
+    : {
     [STATUS.PENDING]: `🕒 **Pending approval** · requested ${ts(request.createdAt)}`,
     [STATUS.APPROVED]: `✅ **Approved** by <@${request.decidedBy}> ${ts(request.decidedAt)}`,
     [STATUS.DISMISSED]: `🚫 **Dismissed** by <@${request.decidedBy}> ${ts(request.decidedAt)}`,
     [STATUS.FAILED]: `⚠️ **Approval failed:** ${request.error ?? 'unknown error'}`,
   }[request.status];
+  const requester = request.userId ? `<@${request.userId}>` : `**${request.username ?? 'someone'}** (Silo)`;
 
   const lines = [
     `### ${displayName(request)}`,
-    `${FACET_LABELS[request.facet]} · requested by <@${request.userId}>${request.threadId ? ` · <#${request.threadId}>` : ''}`,
+    `${FACET_LABELS[request.facet]} · requested by ${requester}${request.threadId ? ` · <#${request.threadId}>` : ''}`,
     '',
-    ...describeChoice(request),
-    '',
+    ...(request.choice ? [...describeChoice(request), ''] : []),
     statusLine,
   ];
 
@@ -157,7 +166,16 @@ async function renderCard(request) {
     container.addTextDisplayComponents(text);
   }
 
-  if (request.status === STATUS.PENDING || request.status === STATUS.FAILED) {
+  if (silo) {
+    // The bot can't approve Silo requests; link to Silo instead.
+    if (request.status === STATUS.PENDING && config.siloRequestsUrl) {
+      container.addActionRowComponents(
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setLabel('Approve in Silo').setEmoji('↗️').setStyle(ButtonStyle.Link).setURL(config.siloRequestsUrl),
+        ),
+      );
+    }
+  } else if (request.status === STATUS.PENDING || request.status === STATUS.FAILED) {
     container.addActionRowComponents(
       new ActionRowBuilder().addComponents(
         new ButtonBuilder()
@@ -339,7 +357,45 @@ export async function recordSiloRequest(client, silo) {
   save();
   request.threadId = await createRequestPost(client, request, 'pending');
   save();
+  // Auto-approved requests are approved within seconds; only still-pending ones get a queue card.
+  if (queueEnabled()) {
+    setTimeout(() => postSiloQueueCard(client, request.id).catch((e) => console.error('Silo queue card failed:', e.message)),
+      config.siloQueueDelayMs).unref?.();
+  }
   return request;
+}
+
+/** Posts the queue card for a Silo request that's still waiting for approval. */
+async function postSiloQueueCard(client, requestId) {
+  const request = requests[requestId];
+  if (!request || request.status !== STATUS.PENDING || request.messageId || !queueEnabled()) return;
+  const channel = await client.channels.fetch(config.requestQueueChannelId);
+  const message = await channel.send(await renderCard(request));
+  request.channelId = channel.id;
+  request.messageId = message.id;
+  save();
+}
+
+/** Refreshes a request's queue card after its status changed outside the buttons. */
+async function refreshQueueCard(client, request) {
+  if (!request.messageId) return;
+  try {
+    const channel = await client.channels.fetch(request.channelId ?? config.requestQueueChannelId);
+    const message = await channel.messages.fetch(request.messageId);
+    await message.edit({ ...(await renderCard(request)), attachments: [] });
+  } catch (error) {
+    console.warn(`Couldn't update queue card for "${displayName(request)}": ${error.message}`);
+  }
+}
+
+/** On startup: queue cards for Silo requests that were left pending while the bot was down. */
+export async function syncSiloQueueCards(client) {
+  if (!queueEnabled()) return;
+  for (const request of Object.values(requests)) {
+    if (request.source === 'silo' && request.status === STATUS.PENDING && !request.messageId) {
+      await postSiloQueueCard(client, request.id).catch((e) => console.error('Silo queue card failed:', e.message));
+    }
+  }
 }
 
 /** Creates the forum post for a request that never got one (e.g. the forum wasn't reachable then). */
@@ -374,6 +430,7 @@ export async function markAvailableFromContent(client, { kind, tmdbId, name, yea
     if (!request.threadId && forumEnabled()) request.threadId = await createRequestPost(client, request, 'available');
     else await updateRequestPost(client, request.threadId, 'available', `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
     save();
+    await refreshQueueCard(client, request);
     if (request.userId && config.notifyRequesterOnImport) {
       await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
     }
@@ -397,10 +454,12 @@ export async function updateSiloRequest(client, siloId, state) {
   if (!request.threadId && forumEnabled()) {
     request.threadId = await createRequestPost(client, request, target.tag);
     save();
+    await refreshQueueCard(client, request);
     return request;
   }
   save();
   await updateRequestPost(client, request.threadId, target.tag, target.note);
+  await refreshQueueCard(client, request);
   if (state === 'available' && request.userId && config.notifyRequesterOnImport) {
     await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
   }
