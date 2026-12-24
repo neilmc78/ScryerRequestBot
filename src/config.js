@@ -76,6 +76,11 @@ export const config = {
   siloWebhookToken: process.env.SILO_WEBHOOK_TOKEN?.trim() || null,
   siloWebhookPort: Number(process.env.SILO_WEBHOOK_PORT || 8787),
   siloReleasesChannelId: process.env.SILO_RELEASES_CHANNEL_ID?.trim() || null,
+  // Silo requests still waiting for approval after this long also get a card in
+  // REQUEST_QUEUE_CHANNEL_ID (the delay keeps auto-approved ones out of it).
+  siloQueueDelayMs: Math.max(Number(process.env.SILO_QUEUE_DELAY_SECONDS ?? 15), 0) * 1000,
+  // Link on those cards to where you approve requests in Silo.
+  siloRequestsUrl: process.env.SILO_REQUESTS_URL?.trim() || null,
 
   // Upcoming: a weekly "coming this week" post from Scryer's calendar. Uses the
   // container's time zone (set TZ, e.g. Europe/London). Day: 0 = Sunday … 6 = Saturday.
