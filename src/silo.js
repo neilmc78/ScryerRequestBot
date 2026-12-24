@@ -10,7 +10,7 @@ import { approvedRequestsFor, markAvailableFromContent, recordSiloRequest, updat
 
 /**
  * Silo relay: receives Silo's "custom webhook" server-channel events and posts
- * them as NeilflixBot instead of as a Silo webhook.
+ * them as the bot instead of as a Silo webhook.
  *
  * Point a Silo server channel (type: custom webhook) at
  *   http://<bot host>:<SILO_WEBHOOK_PORT>/silo/<SILO_WEBHOOK_TOKEN>

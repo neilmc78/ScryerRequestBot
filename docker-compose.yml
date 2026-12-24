@@ -1,9 +1,9 @@
 services:
-  neilflixbot:
+  scryerrequestbot:
     image: ghcr.io/neilmc78/scryerrequestbot:latest
     # To build from source instead, comment out "image" above and uncomment:
     # build: .
-    container_name: neilflixbot
+    container_name: scryerrequestbot
     # Must stay on: /setup restarts the bot to apply new settings.
     restart: unless-stopped
     env_file: .env
