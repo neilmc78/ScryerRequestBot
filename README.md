@@ -2,7 +2,7 @@
 
 A Discord bot for a self-hosted [Scryer](https://github.com/scryer-media/scryer) media server. Friends request movies, TV and anime from Discord, every request gets its own forum post that follows it from **Pending** to **Available**, new arrivals are announced, and mods approve requests from one queue. It can also relay [Silo](#silo-relay-optional) notifications so they appear as the bot instead of as a webhook.
 
-Users only ever see your **brand name** (e.g. "Neilflix"), never "Scryer".
+Users only ever see your **brand name** (e.g. "MyFlix"), never "Scryer".
 
 - [What it does](#what-it-does)
 - [Commands](#commands)
@@ -46,7 +46,7 @@ Discord hides the mod commands from people without the matching permission (Mana
 ## Install
 
 ### 1. Create the Discord bot
-1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application**. Name it whatever your users should see (e.g. *NeilflixBot*); upload an icon under **General Information**.
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application**. Name it whatever your users should see (e.g. *MyFlixBot*); upload an icon under **General Information**.
 2. Copy the **Application ID**.
 3. **Bot** → **Reset Token** → copy the token (keep it secret). Under *Privileged Gateway Intents* you can leave everything off.
 4. Keep **Public Bot** off so only you can add it.
@@ -63,7 +63,7 @@ In Scryer, open your **Profile** (the user menu, top right) → **API keys** →
 On a Docker host (e.g. a small Proxmox LXC with Docker; 1 core and 512 MB is plenty):
 
 ```bash
-mkdir -p /opt/neilflixbot/data && cd /opt/neilflixbot
+mkdir -p /opt/scryerrequestbot/data && cd /opt/scryerrequestbot
 chown 1000:1000 data            # the image runs as uid 1000
 curl -fsSL -o .env https://raw.githubusercontent.com/neilmc78/ScryerRequestBot/main/.env.example
 curl -fsSL -O https://raw.githubusercontent.com/neilmc78/ScryerRequestBot/main/docker-compose.yml
@@ -96,7 +96,7 @@ Without Docker: Node.js 22+, then `npm install && npm start`.
 
 ### New server, or starting fresh: `/setup create`
 1. In **Server Settings → Roles**, give the bot's role **Administrator** for now. (Discord won't let a bot grant permissions it doesn't have.)
-2. Run `/setup create brand:Neilflix`. Optional: `bot_nickname`, role names (`guest_role`, `member_role`, `mod_role`; default Guest / Member / mod), and switches for the `forum`, `queue`, `releases` channel and `silo` (new releases from the Silo relay instead of Scryer).
+2. Run `/setup create brand:MyFlix`. Optional: `bot_nickname`, role names (`guest_role`, `member_role`, `mod_role`; default Guest / Member / mod), and switches for the `forum`, `queue`, `releases` channel and `silo` (new releases from the Silo relay instead of Scryer).
 3. Check the preview: ➕ means it will be created, ♻️ means an existing one will be used. Press **Create**.
 4. It builds:
    - **Roles:** Guest (accepted the rules), Member (can request), mod (can approve).
@@ -114,7 +114,7 @@ Running `create` again only adds what's missing. It never deletes anything, and 
 Give the bot Administrator, then point it at what you have:
 
 ```
-/setup adopt brand:Neilflix rules:#rules general:#general
+/setup adopt brand:MyFlix rules:#rules general:#general
   guest_role:@Guest member_role:@Member mod_role:@mod
   requests_forum:#requests request_queue:#request-queue new_releases:#new-releases
   server_status:#server-status announcements:#announcements help:#help silo:true
@@ -183,7 +183,7 @@ Every Silo event is also saved to `data/silo-events.jsonl`, which is useful for 
 Every merge to `main` publishes `ghcr.io/neilmc78/scryerrequestbot:latest` (GitHub Actions must be enabled on the fork, and the package must be public or you must `docker login ghcr.io`).
 
 ```bash
-cd /opt/neilflixbot && docker compose pull && docker compose up -d
+cd /opt/scryerrequestbot && docker compose pull && docker compose up -d
 ```
 
 ## Troubleshooting

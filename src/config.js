@@ -42,7 +42,7 @@ export const config = {
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
 
-  // --- neilflixbot additions ---
+  // --- fork additions ---
 
   // Access role names (also used by roles.js).
   requestRoleName: process.env.REQUEST_ROLE_NAME?.trim() || 'Scryer Request',
