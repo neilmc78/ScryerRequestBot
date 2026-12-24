@@ -301,7 +301,7 @@ const SILO_STATUS = {
   pending: { status: STATUS.PENDING, tag: 'pending', note: null },
   approved: { status: STATUS.APPROVED, tag: 'approved', note: "✅ Approved in Silo. It'll be marked **Available** once it's downloaded." },
   dismissed: { status: STATUS.DISMISSED, tag: 'dismissed', note: "🚫 This request wasn't approved this time." },
-  available: { status: STATUS.APPROVED, tag: 'available', note: '🍿 Now on Neilflix. Enjoy!' },
+  available: { status: STATUS.APPROVED, tag: 'available', note: `🍿 Now on ${config.brandName}. Enjoy!` },
 };
 
 function findBySiloId(siloId) {
@@ -428,11 +428,11 @@ export async function markAvailableFromContent(client, { kind, tmdbId, name, yea
     request.status = STATUS.APPROVED;
     request.notifiedAvailableAt = new Date().toISOString();
     if (!request.threadId && forumEnabled()) request.threadId = await createRequestPost(client, request, 'available');
-    else await updateRequestPost(client, request.threadId, 'available', `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+    else await updateRequestPost(client, request.threadId, 'available', `🍿 **${displayName(request)}** is now on ${config.brandName}. Enjoy!`);
     save();
     await refreshQueueCard(client, request);
     if (request.userId && config.notifyRequesterOnImport) {
-      await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+      await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on ${config.brandName}. Enjoy!`);
     }
     console.log(`Request "${displayName(request)}" marked Available from Silo.`);
   }
@@ -461,7 +461,7 @@ export async function updateSiloRequest(client, siloId, state) {
   await updateRequestPost(client, request.threadId, target.tag, target.note);
   await refreshQueueCard(client, request);
   if (state === 'available' && request.userId && config.notifyRequesterOnImport) {
-    await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on Neilflix. Enjoy!`);
+    await notifyRequester(client, request, `🍿 **${displayName(request)}** is now on ${config.brandName}. Enjoy!`);
   }
   return request;
 }
@@ -494,9 +494,9 @@ export function markNotifiedAvailable(requestId) {
 export async function onTitleAvailable(client, titleId, titleName) {
   for (const request of approvedAwaitingImport(titleId)) {
     if (config.notifyRequesterOnImport) {
-      await notifyRequester(client, request, `🍿 **${titleName}** is now on Neilflix. Enjoy!`);
+      await notifyRequester(client, request, `🍿 **${titleName}** is now on ${config.brandName}. Enjoy!`);
     }
-    await updateRequestPost(client, request.threadId, 'available', `🍿 **${titleName}** is now on Neilflix. Enjoy!`);
+    await updateRequestPost(client, request.threadId, 'available', `🍿 **${titleName}** is now on ${config.brandName}. Enjoy!`);
     markNotifiedAvailable(request.id);
   }
 }
@@ -556,7 +556,7 @@ export async function handleQueueInteraction(interaction, { onApproved } = {}) {
         request.threadId,
         added.reusedExistingTitle ? 'available' : 'approved',
         added.reusedExistingTitle
-          ? '📚 Already on Neilflix. Enjoy!'
+          ? `📚 Already on ${config.brandName}. Enjoy!`
           : "✅ Approved. It'll be marked **Available** once it's downloaded.",
       );
       onApproved?.({ facet: request.facet, titleId: request.titleId });

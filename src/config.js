@@ -1,3 +1,5 @@
+import { readSettings } from './settings.js';
+
 function required(name) {
   const value = process.env[name]?.trim();
   if (!value) {
@@ -42,8 +44,14 @@ export const config = {
 
   // --- neilflixbot additions ---
 
+  // Access role names (also used by roles.js).
+  requestRoleName: process.env.REQUEST_ROLE_NAME?.trim() || 'Scryer Request',
+  managerRoleName: process.env.MANAGER_ROLE_NAME?.trim() || 'Scryer Manager',
+  // #server-status (set by /setup; informational).
+  statusChannelId: process.env.STATUS_CHANNEL_ID?.trim() || null,
+
   // Name users see instead of "Scryer" (the backend they never see).
-  brandName: process.env.BRAND_NAME?.trim() || 'Neilflix',
+  brandName: process.env.BRAND_NAME?.trim() || 'Media',
 
   // Approval queue: when set, requests from non-managers are held here for a
   // manager to Approve/Dismiss instead of being added to Scryer straight away.
@@ -97,3 +105,8 @@ export const config = {
   rulesButtonText:
     process.env.RULES_BUTTON_TEXT?.trim() || '**Read the rules above, then hit Accept to unlock the server.**',
 };
+
+// data/settings.json (written by /setup) overrides .env for server-specific settings.
+const fromFile = readSettings();
+Object.assign(config, fromFile);
+export const settingsInUse = Object.keys(fromFile);

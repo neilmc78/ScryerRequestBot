@@ -208,7 +208,7 @@ async function renderNewRelease(titleId, entry) {
   const facet = title.facet ?? entry.facet;
   const lines = [];
   if (facet === 'MOVIE') {
-    lines.push('### 🎬 New on Neilflix', `**${name}**`);
+    lines.push(`### 🎬 New on ${config.brandName}`, `**${name}**`);
     if (title.overview) lines.push('', clip(title.overview, 350));
   } else {
     const pairs = entry.keys
@@ -218,7 +218,7 @@ async function renderNewRelease(titleId, entry) {
     const unparsed = entry.keys.length - pairs.length;
     const count = entry.keys.length;
     lines.push(
-      `### ${facet === 'ANIME' ? '🍥' : '📺'} New episode${count === 1 ? '' : 's'} on Neilflix`,
+      `### ${facet === 'ANIME' ? '🍥' : '📺'} New episode${count === 1 ? '' : 's'} on ${config.brandName}`,
       `**${title.name}**`,
     );
     if (pairs.length) lines.push(formatEpisodes(pairs));
@@ -332,7 +332,7 @@ export async function renderUpcoming({ days = config.upcomingDays, monitoredOnly
 
   const fmtDay = (iso) =>
     parseIsoDate(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
-  const header = `## 📅 Coming to Neilflix\n-# ${fmtDay(isoDate(start))} – ${fmtDay(isoDate(end))}`;
+  const header = `## 📅 Coming to ${config.brandName}\n-# ${fmtDay(isoDate(start))} – ${fmtDay(isoDate(end))}`;
 
   const blocks = [];
   for (const iso of [...byDate.keys()].sort()) {
@@ -359,7 +359,7 @@ export async function renderUpcoming({ days = config.upcomingDays, monitoredOnly
     shown++;
   }
   if (shown < blocks.length) body += `\n\n…and ${blocks.length - shown} more day(s).`;
-  if (blocks.length) body += '\n\n-# ✅ = already on Neilflix';
+  if (blocks.length) body += `\n\n-# ✅ = already on ${config.brandName}`;
 
   const container = new ContainerBuilder()
     .setAccentColor(ACCENT)

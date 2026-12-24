@@ -88,17 +88,17 @@ function clip(text, max) {
 function headerFor(item) {
   switch (item.kind) {
     case 'movie':
-      return '### 🎬 New on Neilflix';
+      return `### 🎬 New on ${config.brandName}`;
     case 'episode': {
       const count = item.episode_count ?? 1;
-      return `### 📺 New episode${count === 1 ? '' : 's'} on Neilflix`;
+      return `### 📺 New episode${count === 1 ? '' : 's'} on ${config.brandName}`;
     }
     case 'audiobook':
-      return '### 🎧 New audiobook on Neilflix';
+      return `### 🎧 New audiobook on ${config.brandName}`;
     case 'ebook':
-      return '### 📖 New ebook on Neilflix';
+      return `### 📖 New ebook on ${config.brandName}`;
     default:
-      return '### ✨ New on Neilflix';
+      return `### ✨ New on ${config.brandName}`;
   }
 }
 

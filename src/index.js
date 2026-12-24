@@ -1,11 +1,12 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
-import { config } from './config.js';
+import { config, settingsInUse } from './config.js';
 import * as request from './commands/request.js';
 import * as discovery from './commands/discovery.js';
 import * as forcesearch from './commands/forcesearch.js';
 import * as upcoming from './commands/upcoming.js';
 import * as post from './commands/post.js';
 import * as promote from './commands/promote.js';
+import * as setup from './commands/setup.js';
 import { startAnnouncements } from './announcements.js';
 import { setupForum } from './queue/forum.js';
 import { startSiloRelay } from './silo.js';
@@ -15,7 +16,7 @@ import { ROLE_NAMES, setupRoles } from './roles.js';
 import { handleQueueInteraction, isQueueInteraction, queueEnabled, syncSiloQueueCards } from './queue/requests.js';
 import { ensureRulesButton, handleRulesInteraction, isRulesInteraction, rulesGateEnabled } from './rulesGate.js';
 
-const commands = new Map([request, discovery, forcesearch, upcoming, post, promote].map((command) => [command.data.name, command]));
+const commands = new Map([request, discovery, forcesearch, upcoming, post, promote, setup].map((command) => [command.data.name, command]));
 
 async function registerCommands() {
   const rest = new REST().setToken(config.discordToken);
@@ -31,6 +32,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Logged in as ${ready.user.tag}. Scryer: ${config.scryerGraphqlUrl}`);
+  if (settingsInUse.length) console.log(`Using data/settings.json for: ${settingsInUse.join(', ')}`);
   if (config.requestChannelIds.length) {
     console.log(`/request restricted to channel(s): ${config.requestChannelIds.join(', ')}`);
   }
@@ -72,6 +74,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await post.executeContext(interaction);
     } else if (interaction.isUserContextMenuCommand() && interaction.commandName === promote.userContextData.name) {
       await promote.executeUserContext(interaction);
+    } else if (setup.isSetupInteraction(interaction)) {
+      await setup.handleSetupInteraction(interaction);
     } else if (post.isPostModal(interaction)) {
       await post.handlePostModal(interaction);
     } else if (interaction.isMessageComponent() && isSelectionInteraction(interaction)) {
