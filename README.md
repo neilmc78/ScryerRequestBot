@@ -1,4 +1,4 @@
-# Scryer Request Bot (neilflixbot fork)
+# Scryer Request Bot (fork of [CrypticzXI/ScryerRequestBot](https://github.com/CrypticzXI/ScryerRequestBot)
 
 A Discord bot for a self-hosted [Scryer](https://github.com/scryer-media/scryer) media server. Friends request movies, TV and anime from Discord, every request gets its own forum post that follows it from **Pending** to **Available**, new arrivals are announced, and mods approve requests from one queue. It can also relay [Silo](#silo-relay-optional) notifications so they appear as the bot instead of as a webhook.
 
