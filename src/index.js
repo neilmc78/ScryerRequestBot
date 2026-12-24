@@ -1,5 +1,5 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
-import { config } from './config.js';
+import { config, settingsInUse } from './config.js';
 import * as request from './commands/request.js';
 import * as discovery from './commands/discovery.js';
 import * as forcesearch from './commands/forcesearch.js';
@@ -31,6 +31,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Logged in as ${ready.user.tag}. Scryer: ${config.scryerGraphqlUrl}`);
+  if (settingsInUse.length) console.log(`Using data/settings.json for: ${settingsInUse.join(', ')}`);
   if (config.requestChannelIds.length) {
     console.log(`/request restricted to channel(s): ${config.requestChannelIds.join(', ')}`);
   }
