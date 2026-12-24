@@ -227,7 +227,7 @@ export async function ensureTagsDefined(tags) {
   }
   for (const label of wanted.filter((t) => !knownTags.has(t))) {
     try {
-      await gql(CREATE_TAG, { input: { label, description: 'Added by NeilflixBot for Discord requests' } });
+      await gql(CREATE_TAG, { input: { label, description: 'Added by the Discord request bot' } });
       knownTags.add(label);
       console.log(`Defined Scryer tag "${label}".`);
     } catch (error) {
