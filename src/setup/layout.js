@@ -24,6 +24,7 @@ export const FORUM_TAGS = [
   { name: 'Approved', emoji: { id: null, name: '✅' } },
   { name: 'Available', emoji: { id: null, name: '🍿' } },
   { name: 'Dismissed', emoji: { id: null, name: '🚫' } },
+  { name: 'Discover', emoji: { id: null, name: '🔎' } },
 ];
 
 /**

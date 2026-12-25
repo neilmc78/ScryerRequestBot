@@ -33,7 +33,7 @@ Users only ever see your **brand name** (e.g. "MyFlix"), never "Scryer".
 |---|---|---|
 | `/request` | Members | Search for a movie, show or anime and request it. Only works in the channels you allow (normally #general). |
 | `/upcoming [days]` | Members | Privately shows what's coming in the next 7 days (or `days`). Mods can add `post:true` to post the weekly list now. |
-| `/discovery channel:#…` | Mods | Choose the channel and which discovery feeds (movies, TV, anime; trending / popular / top rated) are posted. |
+| `/discovery channel:#…` | Mods | Choose where the discovery feeds (movies, TV, anime) are posted and which ones. Pick a text channel, or a forum to get one pinned, locked **Discover** post holding all of them, which stays at the top of the forum. |
 | `/forcesearch [query]` | Mods | Make Scryer search for everything missing, or one title. |
 | `/post [channel] [style] [ping]` | Mods | Post an announcement as the bot: a **Card** (title + text) or **Plain text**, optionally pinging @here or @everyone. |
 | **Edit bot post** | Mods | Long-press / right-click a message the bot posted → **Apps** → **Edit bot post**. Edits never re-ping. |
@@ -106,7 +106,7 @@ Without Docker: Node.js 22+, then `npm install && npm start`.
    - The bot's own permissions on every channel it uses, the forum's status tags, a generic **rules** post (change it with **Edit bot post**), and a **#server-status webhook** whose URL is shown to you privately (for Uptime Kuma or similar).
 5. The settings are saved to `data/settings.json` and the bot restarts by itself. After the restart it posts the **Accept rules** button under the rules.
 6. Take **Administrator** off the bot's role again.
-7. Run `/discovery channel:#general` (or another channel) to add discovery feeds, if you want them.
+7. Run `/discovery channel:#requests` to add the discovery feeds as one pinned post in the requests forum (or pick a text channel). In a forum the bot needs **Manage Posts** to pin, lock and wake the post; `/setup repair` grants it.
 
 Running `create` again only adds what's missing. It never deletes anything, and it only changes the bot's own permissions on channels that already exist.
 
