@@ -190,6 +190,22 @@ async function publish(client, setup, facet, feed) {
 }
 
 const refreshing = new Map(); // facet -> { running: Promise, again: boolean }
+const retries = new Map(); // facet -> timeout for the next attempt after a failed refresh
+
+function scheduleRetry(client, facet) {
+  if (retries.has(facet)) return;
+  const timer = setTimeout(() => {
+    retries.delete(facet);
+    refreshFacet(client, facet).catch((error) => console.error('Discovery retry failed:', error));
+  }, config.discoveryRetryMs);
+  timer.unref();
+  retries.set(facet, timer);
+}
+
+function clearRetry(facet) {
+  clearTimeout(retries.get(facet));
+  retries.delete(facet);
+}
 
 /** Re-fetches one facet from Scryer and updates every guild's post for it. Concurrent calls coalesce. */
 export function refreshFacet(client, facet) {
@@ -211,9 +227,11 @@ export function refreshFacet(client, facet) {
       try {
         feed = await loadFeed(facet);
       } catch (error) {
-        console.error(`Refreshing ${facet} discovery failed:`, error.message);
+        console.error(`Refreshing ${facet} discovery failed (keeping the current post, retrying in ${Math.round(config.discoveryRetryMs / 60_000)} min):`, error.message);
+        scheduleRetry(client, facet);
         break;
       }
+      clearRetry(facet);
       for (const setup of setups) {
         await publish(client, setup, facet, feed).catch((error) =>
           console.error(`Updating ${facet} discovery post in guild ${setup.guildId} failed:`, error.message),
@@ -247,11 +265,22 @@ export async function configureGuild(client, guildId, channelId, facets) {
   await deletePosts(client, store.getGuild(guildId));
   store.setGuild(guildId, { channelId, facets: ordered, messages: {} });
   const setup = { guildId, ...store.getGuild(guildId) };
+  const failed = [];
   for (const facet of ordered) {
-    const feed = await ensureFeed(facet);
+    let feed;
+    try {
+      feed = await ensureFeed(facet);
+    } catch (error) {
+      // One slow facet shouldn't stop the others; the retry posts it once Scryer answers.
+      console.error(`Loading ${facet} discovery failed during setup:`, error.message);
+      failed.push(facet);
+      scheduleRetry(client, facet);
+      continue;
+    }
     await publish(client, setup, facet, feed);
     setup.messages = store.getGuild(guildId).messages;
   }
+  return { failed };
 }
 
 export async function removeGuild(client, guildId) {
