@@ -107,8 +107,13 @@ export async function handleConfigInteraction(interaction) {
     const facets = FACET_ORDER.filter((facet) => interaction.values.includes(facet));
     await interaction.update({ content: `Posting ${feedList(facets)} in <#${channelId}>…`, components: [] });
     try {
-      await configureGuild(interaction.client, interaction.guildId, channelId, facets);
-      await interaction.editReply({ content: `✅ Discovery is set up in <#${channelId}>: ${feedList(facets)}.` });
+      const { failed } = await configureGuild(interaction.client, interaction.guildId, channelId, facets);
+      const posted = facets.filter((facet) => !failed.includes(facet));
+      const content = failed.length
+        ? (posted.length ? `✅ Posted ${feedList(posted)} in <#${channelId}>.\n` : '') +
+          `⏳ ${feedList(failed)} didn't load in time. I'll keep retrying and post it when the server answers.`
+        : `✅ Discovery is set up in <#${channelId}>: ${feedList(facets)}.`;
+      await interaction.editReply({ content });
     } catch (error) {
       console.error('Configuring discovery failed:', error);
       await interaction.editReply({ content: `⚠️ Couldn't set up discovery: ${error.message}` });

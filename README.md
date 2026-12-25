@@ -176,6 +176,7 @@ Every Silo event is also saved to `data/silo-events.jsonl`, which is useful for 
 | `SILO_QUEUE_DELAY_SECONDS`, `SILO_REQUESTS_URL` | `15`, – | When Silo requests get a queue card; the Approve-in-Silo link |
 | `RULES_BUTTON_TEXT` | | Text above the Accept button |
 | `DISCOVERY_REFRESH_HOURS`, `DISCOVERY_MAX_ITEMS` | `24`, `50` | Discovery feed refresh and size |
+| `DISCOVERY_TIMEOUT_SECONDS`, `DISCOVERY_RETRY_MINUTES` | `180`, `15` | How long to wait for Scryer's discovery lists (slow the first time), and when to retry a failed refresh. The current post stays up meanwhile. |
 | `SESSION_TTL_MINUTES` | `15` | How long a `/request` search stays open |
 
 ## Updating

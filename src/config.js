@@ -40,6 +40,10 @@ export const config = {
   // Where the /discovery channel setup is saved.
   dataDir: process.env.DATA_DIR?.trim() || './data',
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
+  // Scryer builds personalized discovery slowly the first time (over a minute for
+  // movies on a cold cache), so discovery gets a much longer limit than other calls.
+  discoveryTimeoutMs: Math.min(Math.max(Number(process.env.DISCOVERY_TIMEOUT_SECONDS || 180), 20), 600) * 1000,
+  discoveryRetryMs: Math.max(Number(process.env.DISCOVERY_RETRY_MINUTES || 15), 1) * 60_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
 
   // --- fork additions ---

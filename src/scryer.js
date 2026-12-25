@@ -2,7 +2,7 @@ import { config } from './config.js';
 
 export class ScryerError extends Error {}
 
-async function gql(query, variables = {}) {
+async function gql(query, variables = {}, { timeoutMs = 20_000 } = {}) {
   let response;
   try {
     response = await fetch(config.scryerGraphqlUrl, {
@@ -13,10 +13,11 @@ async function gql(query, variables = {}) {
         Authorization: `Bearer ${config.scryerApiToken}`,
       },
       body: JSON.stringify({ query, variables }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new ScryerError(`Could not reach Scryer at ${config.scryerGraphqlUrl}: ${error.message}`);
+    const reason = error.name === 'TimeoutError' ? `no answer within ${Math.round(timeoutMs / 1000)}s` : error.message;
+    throw new ScryerError(`Could not reach Scryer at ${config.scryerGraphqlUrl}: ${reason}`);
   }
 
   let body;
@@ -94,7 +95,7 @@ export async function fetchDiscovery(facet, maxItems) {
       limitPerSection: 40,
       filters: { contentTypes: [facet] },
     },
-  });
+  }, { timeoutMs: config.discoveryTimeoutMs });
   const sections = [...data.discoveryHome.personalizedSections, ...data.discoveryHome.publicSections];
   const seen = new Set();
   const items = [];
