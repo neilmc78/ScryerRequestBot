@@ -139,7 +139,7 @@ Silo can send its notifications (new content, request submitted / approved / dec
 3. Silo only accepts HTTPS webhook URLs, so give the bot one. The simplest is Tailscale Serve on the bot's host: `tailscale serve --bg --https=443 http://127.0.0.1:8787` gives `https://<host>.<tailnet>.ts.net`. In Silo, turn on **Allow webhooks to private addresses**.
 4. In Silo → Notifications → **Server channels**, add a **generic** (custom) webhook: `https://<bot address>/silo/<token>`, and tick the events you want. If Silo refuses to save a private address, save it with a public URL (e.g. webhook.site) first, then **Edit** it to the bot's address.
 5. Set `SILO_REQUESTS_URL` to Silo's request approval page so queue cards get an **Approve in Silo** button.
-6. Use `/setup … silo:true` so new releases come from Silo (`SILO_RELEASES_CHANNEL_ID`) rather than the bot's own Scryer import posts. Don't run both, or every title is posted twice.
+6. Use `/setup … silo:true` so new releases come from Silo (`SILO_RELEASES_CHANNEL_ID`) rather than the bot's own Scryer import posts. Don't run both, or every title is posted twice. Silo sends its new-content event a few minutes after its scan (about 5 minutes in testing, so a season's episodes become one post), and the bot posts as soon as the event arrives. The arrival time of each event is logged in `data/silo-events.jsonl`.
 
 Every Silo event is also saved to `data/silo-events.jsonl`, which is useful for checking what Silo sent.
 
