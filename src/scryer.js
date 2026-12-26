@@ -183,6 +183,18 @@ const MONITORED_TITLES = `query MonitoredTitles($query: String!, $limit: Int!) {
   }
 }`;
 
+const LIBRARY_TITLES = `query LibraryTitles($query: String!, $limit: Int!) {
+  titles(query: $query, limit: $limit) {
+    items { id name facet year overview posterUrl tags aliases externalIds { source value } }
+  }
+}`;
+
+const RECENT_TITLES = `query RecentTitles($limit: Int!) {
+  titles(sort: { key: ADDED, direction: DESC }, limit: $limit) {
+    items { id name facet year overview posterUrl tags aliases externalIds { source value } }
+  }
+}`;
+
 const SEARCH_JOB_FIELDS = `
     id state total processed grabbedCount failedCount currentTitle startedAt finishedAt
     jobRun { summaryText errorText }`;
@@ -274,6 +286,18 @@ export async function fetchTitleSummary(id) {
 export async function fetchCalendar(startDate, endDate) {
   const data = await gql(CALENDAR_EPISODES, { startDate, endDate });
   return data.calendarEpisodes;
+}
+
+/** Library titles (monitored or not) matching `query`, with external IDs and aliases for exact matching. */
+export async function findLibraryTitles(query, limit = 20) {
+  const data = await gql(LIBRARY_TITLES, { query, limit });
+  return data.titles.items;
+}
+
+/** The most recently added library titles, newest first. */
+export async function findRecentTitles(limit = 100) {
+  const data = await gql(RECENT_TITLES, { limit });
+  return data.titles.items;
 }
 
 /** Monitored library titles whose name matches `query`. */
