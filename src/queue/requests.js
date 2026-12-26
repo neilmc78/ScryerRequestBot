@@ -474,6 +474,15 @@ export function approvedAwaitingImport(titleId) {
 }
 
 /** Any approved request for a Scryer title (most recent first). */
+/** The Scryer title ID a recorded request with this TMDB ID was added as, if any. */
+export function titleIdForTmdb(tmdbId) {
+  if (!tmdbId) return null;
+  const match = Object.values(requests)
+    .filter((r) => r.titleId && Number(r.result?.tmdbId) === Number(tmdbId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return match?.titleId ?? null;
+}
+
 export function approvedRequestsFor(titleId) {
   return Object.values(requests)
     .filter((r) => r.status === STATUS.APPROVED && r.titleId === titleId)

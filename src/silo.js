@@ -4,9 +4,9 @@ import path from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { ContainerBuilder, MessageFlags, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 import { config } from './config.js';
-import { fetchTitleSummary, findMonitoredTitles } from './scryer.js';
+import { fetchTitleSummary, findLibraryTitles, findRecentTitles } from './scryer.js';
 import { loadPosters, withPosters } from './images.js';
-import { approvedRequestsFor, markAvailableFromContent, recordSiloRequest, updateSiloRequest } from './queue/requests.js';
+import { approvedRequestsFor, titleIdForTmdb, markAvailableFromContent, recordSiloRequest, updateSiloRequest } from './queue/requests.js';
 
 /**
  * Silo relay: receives Silo's "custom webhook" server-channel events and posts
@@ -55,19 +55,54 @@ function logEvent(body) {
 
 const normalise = (text) => (text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-/** Best-effort match of a Silo item to a Scryer title, for poster/overview/requester. */
-async function findScryerTitle(name, year, kind) {
-  try {
-    const candidates = await findMonitoredTitles(name, 10);
-    const wantFacets = kind === 'movie' ? ['MOVIE'] : ['SERIES', 'ANIME'];
-    const match =
-      candidates.find((t) => wantFacets.includes(t.facet) && normalise(t.name) === normalise(name) && (!year || t.year === year)) ??
-      candidates.find((t) => wantFacets.includes(t.facet) && normalise(t.name) === normalise(name));
-    return match ? await fetchTitleSummary(match.id) : null;
-  } catch (error) {
-    console.warn(`Silo relay: Scryer lookup for "${name}" failed: ${error.message}`);
-    return null;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Silo item IDs look like "movie-tmdb-940009" or "series-tvdb-71470". */
+function externalIdFromSilo(sourceId) {
+  const match = String(sourceId ?? '').match(/(tmdb|tvdb|imdb)-([a-z0-9]+)/i);
+  return match ? { source: match[1].toLowerCase(), value: match[2] } : null;
+}
+
+function hasExternalId(title, wanted) {
+  return (title.externalIds ?? []).some(
+    (id) => id.source?.toLowerCase().replace(/[^a-z]/g, '').startsWith(wanted.source) && String(id.value) === wanted.value,
+  );
+}
+
+/**
+ * Finds the Scryer title for a Silo item, for poster/overview/requester. Exact ID
+ * first (the request the bot recorded, then the title's external IDs), then name
+ * or alias with year. Retries once when Scryer doesn't answer.
+ */
+async function findScryerTitle({ name, year, kind, sourceId }) {
+  const wantFacets = kind === 'movie' ? ['MOVIE'] : ['SERIES', 'ANIME'];
+  const external = externalIdFromSilo(sourceId);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const recorded = external?.source === 'tmdb' ? titleIdForTmdb(Number(external.value)) : null;
+      if (recorded) {
+        const title = await fetchTitleSummary(recorded).catch(() => null);
+        if (title) return title;
+      }
+      const candidates = (await findLibraryTitles(name, 20)).filter((t) => wantFacets.includes(t.facet));
+      const names = (t) => [t.name, ...(t.aliases ?? [])].map(normalise);
+      // Names can differ between Silo and Scryer (regional titles), so also check recent additions by ID.
+      const byId = external
+        ? candidates.find((t) => hasExternalId(t, external)) ??
+          (await findRecentTitles(150)).find((t) => wantFacets.includes(t.facet) && hasExternalId(t, external))
+        : null;
+      const match =
+        byId ??
+        candidates.find((t) => names(t).includes(normalise(name)) && (!year || t.year === year)) ??
+        candidates.find((t) => names(t).includes(normalise(name)));
+      if (!match) console.warn(`Silo relay: no Scryer title matched "${name}"${external ? ` (${external.source} ${external.value})` : ''}.`);
+      return match ?? null;
+    } catch (error) {
+      console.warn(`Silo relay: Scryer lookup for "${name}" failed (attempt ${attempt}/2): ${error.message}`);
+      if (attempt === 1) await sleep(15_000);
+    }
   }
+  return null;
 }
 
 function requesterLine(title) {
@@ -107,7 +142,9 @@ export async function renderContentItem(item, { test = false } = {}) {
   const name = isEpisode ? item.series_title : item.title;
   if (!name) return null;
 
-  const scryer = ['movie', 'episode'].includes(item.kind) ? await findScryerTitle(name, item.year, item.kind) : null;
+  const scryer = ['movie', 'episode'].includes(item.kind)
+    ? await findScryerTitle({ name, year: item.year, kind: item.kind, sourceId: isEpisode ? item.series_id : item.item_id })
+    : null;
   const displayName = !isEpisode && item.year ? `${name} (${item.year})` : name;
 
   const lines = [headerFor(item) + (test ? ' · 🧪 test' : ''), `**${displayName}**`];
