@@ -323,7 +323,7 @@ export async function recordSiloRequest(client, silo) {
     existing.siloRequestIds = [...new Set([...(existing.siloRequestIds ?? []), siloId])];
     save();
     await updateRequestPost(client, existing.threadId, existing.status === STATUS.PENDING ? 'pending' : 'approved',
-      silo.requester_name ? `➕ Also requested by **${silo.requester_name}** in Silo.` : '➕ Also added in Scryer.');
+      silo.requester_name ? `➕ Also requested by **${silo.requester_name}** in Silo.` : '➕ Also added by Admin.');
     return existing;
   }
 

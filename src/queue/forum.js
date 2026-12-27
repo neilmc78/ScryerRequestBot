@@ -81,10 +81,10 @@ export function requesterLabel(request) {
   return request.username ? `**${request.username}** (Silo)` : null;
 }
 
-/** "requested by …", or "added in Scryer" when the request came with no requester (made in Scryer itself). */
+/** "requested by …", or "added by Admin" when the request came with no requester (made in Scryer itself, i.e. by an admin). */
 export function requestedBy(request) {
   const who = requesterLabel(request);
-  return who ? `requested by ${who}` : 'added in Scryer';
+  return who ? `requested by ${who}` : 'added by Admin';
 }
 
 function displayName(request) {
