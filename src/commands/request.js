@@ -12,7 +12,7 @@ import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
 import { enqueue, ensureRequestPost, findOpenRequest, queueEnabled, recordDirectAdd, requestTagsFor } from '../queue/requests.js';
-import { forumEnabled, requesterLabel } from '../queue/forum.js';
+import { forumEnabled, requestedBy } from '../queue/forum.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -515,7 +515,7 @@ async function submitRequest(interaction, session, item, picked) {
     await interaction.editReply(
       await renderNotice(
         [
-          `🕒 **${item.name}** was already requested by ${requesterLabel(existing)} and ${state}.`,
+          `🕒 **${item.name}** was already ${requestedBy(existing)} and ${state}.`,
           existing.threadId ? `Follow it here: <#${existing.threadId}>` : null,
         ].filter(Boolean).join('\n'),
         item.imageUrl,

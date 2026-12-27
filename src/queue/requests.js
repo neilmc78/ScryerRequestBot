@@ -15,7 +15,7 @@ import { config } from '../config.js';
 import { Access, hasAccess } from '../roles.js';
 import { addTitle, searchMetadata } from '../scryer.js';
 import { loadPosters, withPosters } from '../images.js';
-import { createRequestPost, forumEnabled, updateRequestPost } from './forum.js';
+import { createRequestPost, forumEnabled, requestedBy, updateRequestPost } from './forum.js';
 
 /**
  * Approval queue for Discord requests.
@@ -146,11 +146,10 @@ async function renderCard(request) {
     [STATUS.DISMISSED]: `🚫 **Dismissed** by <@${request.decidedBy}> ${ts(request.decidedAt)}`,
     [STATUS.FAILED]: `⚠️ **Approval failed:** ${request.error ?? 'unknown error'}`,
   }[request.status];
-  const requester = request.userId ? `<@${request.userId}>` : `**${request.username ?? 'someone'}** (Silo)`;
 
   const lines = [
     `### ${displayName(request)}`,
-    `${FACET_LABELS[request.facet]} · requested by ${requester}${request.threadId ? ` · <#${request.threadId}>` : ''}`,
+    `${FACET_LABELS[request.facet]} · ${requestedBy(request)}${request.threadId ? ` · <#${request.threadId}>` : ''}`,
     '',
     ...(request.choice ? [...describeChoice(request), ''] : []),
     statusLine,
@@ -324,7 +323,7 @@ export async function recordSiloRequest(client, silo) {
     existing.siloRequestIds = [...new Set([...(existing.siloRequestIds ?? []), siloId])];
     save();
     await updateRequestPost(client, existing.threadId, existing.status === STATUS.PENDING ? 'pending' : 'approved',
-      `➕ Also requested by **${silo.requester_name ?? 'someone'}** in Silo.`);
+      silo.requester_name ? `➕ Also requested by **${silo.requester_name}** in Silo.` : '➕ Also added by Admin.');
     return existing;
   }
 
