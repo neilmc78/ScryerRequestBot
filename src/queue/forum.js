@@ -77,7 +77,14 @@ export async function setupForum(client) {
 
 /** "<@id>" for Discord requesters, "name (Silo)" for requests made in Silo. */
 export function requesterLabel(request) {
-  return request.userId ? `<@${request.userId}>` : `**${request.username ?? 'someone'}** (Silo)`;
+  if (request.userId) return `<@${request.userId}>`;
+  return request.username ? `**${request.username}** (Silo)` : null;
+}
+
+/** "requested by …", or "added in Scryer" when the request came with no requester (made in Scryer itself). */
+export function requestedBy(request) {
+  const who = requesterLabel(request);
+  return who ? `requested by ${who}` : 'added in Scryer';
 }
 
 function displayName(request) {
@@ -94,7 +101,7 @@ async function starterMessage(request, status) {
       [
         request.result.overview ? request.result.overview.slice(0, 600) : null,
         '',
-        `**${FACET_LABELS[request.facet] ?? request.facet}** · requested by ${requesterLabel(request)}`,
+        `**${FACET_LABELS[request.facet] ?? request.facet}** · ${requestedBy(request)}`,
         request.labels?.seasons ? `**Seasons:** ${request.labels.seasons}` : null,
       ]
         .filter((line) => line !== null)
