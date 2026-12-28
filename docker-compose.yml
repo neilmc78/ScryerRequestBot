@@ -10,3 +10,6 @@ services:
       DATA_DIR: /app/data
     volumes:
       - ./data:/app/data
+    # Silo relay (optional): publish the webhook port.
+    # ports:
+    #   - "8787:8787"

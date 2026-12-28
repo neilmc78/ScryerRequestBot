@@ -75,6 +75,18 @@ export async function setupForum(client) {
   }
 }
 
+/** "<@id>" for Discord requesters, "name (Silo)" for requests made in Silo. */
+export function requesterLabel(request) {
+  if (request.userId) return `<@${request.userId}>`;
+  return request.username ? `**${request.username}** (Silo)` : null;
+}
+
+/** "requested by …", or "added by Admin" when the request came with no requester (made in Scryer itself, i.e. by an admin). */
+export function requestedBy(request) {
+  const who = requesterLabel(request);
+  return who ? `requested by ${who}` : 'added by Admin';
+}
+
 function displayName(request) {
   return request.result.year ? `${request.result.name} (${request.result.year})` : request.result.name;
 }
@@ -89,7 +101,7 @@ async function starterMessage(request, status) {
       [
         request.result.overview ? request.result.overview.slice(0, 600) : null,
         '',
-        `**${FACET_LABELS[request.facet] ?? request.facet}** · requested by <@${request.userId}>`,
+        `**${FACET_LABELS[request.facet] ?? request.facet}** · ${requestedBy(request)}`,
         request.labels?.seasons ? `**Seasons:** ${request.labels.seasons}` : null,
       ]
         .filter((line) => line !== null)
@@ -99,7 +111,7 @@ async function starterMessage(request, status) {
     .setFooter({ text: 'Chat about this request below 👇' });
   if (poster) embed.setThumbnail(poster);
   // Mentioning the requester adds them to the post, so they see replies.
-  return withPosters({ embeds: [embed], allowedMentions: { users: [request.userId] } }, posters);
+  return withPosters({ embeds: [embed], allowedMentions: { users: request.userId ? [request.userId] : [] } }, posters);
 }
 
 /** Creates the forum post for a request and returns its thread ID (or null on failure). */

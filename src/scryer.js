@@ -344,3 +344,41 @@ export async function addTitle(result, choice) {
   const data = await gql(ADD_TITLE, { input });
   return data.addTitle;
 }
+
+// ---------- Silo relay lookups ----------
+
+const TITLE_SUMMARY = `query TitleSummary($id: ID!) {
+  title(id: $id) {
+    id name facet year overview posterUrl tags
+  }
+}`;
+
+const LIBRARY_TITLES = `query LibraryTitles($query: String!, $limit: Int!) {
+  titles(query: $query, limit: $limit) {
+    items { id name facet year overview posterUrl tags aliases externalIds { source value } }
+  }
+}`;
+
+const RECENT_TITLES = `query RecentTitles($limit: Int!) {
+  titles(sort: { key: ADDED, direction: DESC }, limit: $limit) {
+    items { id name facet year overview posterUrl tags aliases externalIds { source value } }
+  }
+}`;
+
+/** Name, poster and tags of a library title, or null if it's gone. */
+export async function fetchTitleSummary(id) {
+  const data = await gql(TITLE_SUMMARY, { id });
+  return data.title;
+}
+
+/** Library titles (monitored or not) matching `query`, with external IDs and aliases for exact matching. */
+export async function findLibraryTitles(query, limit = 20) {
+  const data = await gql(LIBRARY_TITLES, { query, limit });
+  return data.titles.items;
+}
+
+/** The most recently added library titles, newest first. */
+export async function findRecentTitles(limit = 100) {
+  const data = await gql(RECENT_TITLES, { limit });
+  return data.titles.items;
+}

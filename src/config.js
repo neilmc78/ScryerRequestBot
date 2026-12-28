@@ -46,6 +46,18 @@ export const config = {
   // Request forum: the bot creates one post per requested title here, tagged
   // Pending / Approved / Available / Dismissed. Members comment; only the bot posts.
   requestForumChannelId: process.env.REQUEST_FORUM_CHANNEL_ID?.trim() || null,
+
+  // Silo relay: Silo posts its server-channel events (custom webhook) to
+  // http://<bot>:SILO_WEBHOOK_PORT/silo/SILO_WEBHOOK_TOKEN and the bot reposts them
+  // as itself. Leave the token empty to disable.
+  siloWebhookToken: process.env.SILO_WEBHOOK_TOKEN?.trim() || null,
+  siloWebhookPort: Number(process.env.SILO_WEBHOOK_PORT || 8787),
+  siloReleasesChannelId: process.env.SILO_RELEASES_CHANNEL_ID?.trim() || null,
+  // Silo requests still waiting for approval after this long also get a card in
+  // REQUEST_QUEUE_CHANNEL_ID (the delay keeps auto-approved ones out of it).
+  siloQueueDelayMs: Math.max(Number(process.env.SILO_QUEUE_DELAY_SECONDS ?? 15), 0) * 1000,
+  // Link on those cards to where you approve requests in Silo.
+  siloRequestsUrl: process.env.SILO_REQUESTS_URL?.trim() || null,
   // Managers' own requests skip the queue (default true).
   managersSkipQueue: (process.env.MANAGERS_SKIP_QUEUE ?? 'true').trim().toLowerCase() !== 'false',
   // Quality profiles (names or IDs) non-managers may pick. Empty = all.

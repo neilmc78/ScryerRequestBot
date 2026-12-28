@@ -107,6 +107,39 @@ To update: `docker compose pull && docker compose up -d`.
 | `SCRYER_LANGUAGE` | `eng` | Metadata language |
 | `REQUEST_ROLE_NAME` / `MANAGER_ROLE_NAME` | `Scryer Request` / `Scryer Manager` | Use different role names |
 
+## Silo relay (optional)
+
+Silo can send its notifications (new content; request submitted / approved /
+declined / fulfilled) to the bot, which posts them as itself and keeps the request
+forum and approval queue in sync. Off unless `SILO_WEBHOOK_TOKEN` is set.
+
+1. Generate a token (`openssl rand -hex 24`) and set `SILO_WEBHOOK_TOKEN`. The bot
+   listens on `SILO_WEBHOOK_PORT` (8787); publish it in `docker-compose.yml`.
+2. Silo only accepts **HTTPS** webhook URLs, and by default refuses private
+   addresses. Put the bot behind HTTPS (a reverse proxy, or e.g.
+   `tailscale serve --bg --https=443 http://127.0.0.1:8787`), and if it's on a
+   private address, turn on **Allow webhooks to private addresses** in Silo.
+3. In Silo → Notifications → **Server channels**, add a **generic** (custom)
+   webhook `https://<bot address>/silo/<token>` and tick the events you want.
+4. Set `SILO_RELEASES_CHANNEL_ID` for new-content posts, and `SILO_REQUESTS_URL`
+   (Silo's request approval page) for an **Approve in Silo** button on queue cards.
+
+What it does:
+
+- **New content** → a card in `SILO_RELEASES_CHANNEL_ID` with poster, overview and
+  requester, using the matching Scryer title (found by the bot's own request
+  record, then TMDB/TVDB/IMDb ID, then name or alias + year; retried once if
+  Scryer is slow). Silo sends this a few minutes after its scan; the bot posts as
+  soon as it arrives. Use this *or* `NEW_RELEASES_CHANNEL_ID`, not both.
+- **Requests made in Silo** get a forum post, attach to an existing open request
+  for the same title instead of duplicating it, and, if still pending after
+  `SILO_QUEUE_DELAY_SECONDS`, get a queue card marked "Waiting for approval in
+  Silo". Requests made in Scryer itself (no requester) are labelled
+  **added by Admin**.
+- **Available**: new content also marks any open request for that title Available.
+- Events are handled one at a time, and every event is saved to
+  `data/silo-events.jsonl` with its arrival time.
+
 ## Troubleshooting
 
 - **Commands don't show up:** set `DISCORD_GUILD_ID`. Without it, Discord can take up to an hour to show the commands.
