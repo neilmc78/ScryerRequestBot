@@ -15,7 +15,7 @@ import { config } from '../config.js';
 import { Access, hasAccess } from '../roles.js';
 import { addTitle } from '../scryer.js';
 import { loadPosters, withPosters } from '../images.js';
-import { createRequestPost, updateRequestPost } from './forum.js';
+import { createRequestPost, forumEnabled, updateRequestPost } from './forum.js';
 
 /**
  * Approval queue for Discord requests.
@@ -60,10 +60,26 @@ function subjectKey(facet, result) {
   return `${facet}:${id}`.toLowerCase();
 }
 
-/** A still-pending request for the same title, if any. */
-export function findPending(facet, result) {
+/**
+ * A request for the same title that's still open: pending, or approved but not
+ * yet available. Used to point duplicate requesters at the existing request.
+ */
+export function findOpenRequest(facet, result) {
   const key = subjectKey(facet, result);
-  return Object.values(requests).find((r) => r.status === STATUS.PENDING && r.key === key) ?? null;
+  return (
+    Object.values(requests).find(
+      (r) => r.key === key && (r.status === STATUS.PENDING || (r.status === STATUS.APPROVED && !r.notifiedAvailableAt)),
+    ) ?? null
+  );
+}
+
+/** Creates the forum post for a request that never got one (e.g. the forum was set up later). */
+export async function ensureRequestPost(client, request) {
+  if (request.threadId || !forumEnabled()) return request.threadId ?? null;
+  const tag = request.status === STATUS.PENDING ? 'pending' : request.notifiedAvailableAt ? 'available' : 'approved';
+  request.threadId = await createRequestPost(client, request, tag);
+  save();
+  return request.threadId;
 }
 
 function displayName(request) {

@@ -11,7 +11,7 @@ import {
 import { config } from '../config.js';
 import { Access, hasAccess, requireAccess } from '../roles.js';
 import { addTitle, fetchRequestOptions, fetchSeasons, searchMetadata } from '../scryer.js';
-import { enqueue, findPending, queueEnabled, recordDirectAdd } from '../queue/requests.js';
+import { enqueue, ensureRequestPost, findOpenRequest, queueEnabled, recordDirectAdd } from '../queue/requests.js';
 import {
   MAX_RESULTS,
   createSelectionSession,
@@ -437,19 +437,26 @@ export async function handleModalSubmit(interaction) {
     seasonsLabel ? `**Seasons:** ${seasonsLabel}` : null,
   ].filter((line) => line !== null);
 
+  // Someone already asked for this and it hasn't arrived yet: point at that request.
+  const existing = findOpenRequest(item.facet, item.result);
+  if (existing) {
+    endSession(session);
+    await ensureRequestPost(interaction.client, existing);
+    const state = existing.status === 'pending' ? 'is waiting for approval' : 'is approved and on its way';
+    await interaction.editReply(
+      await renderNotice(
+        [
+          `🕒 **${item.name}** was already requested by <@${existing.userId}> and ${state}.`,
+          existing.threadId ? `Follow it here: <#${existing.threadId}>` : null,
+        ].filter(Boolean).join('\n'),
+        item.imageUrl,
+      ),
+    );
+    return;
+  }
+
   // Members' requests wait in the approval queue; nothing reaches Scryer yet.
   if (goesToQueue(interaction)) {
-    const existing = findPending(item.facet, item.result);
-    if (existing) {
-      endSession(session);
-      await interaction.editReply(
-        await renderNotice(
-          `🕒 **${item.name}** was already requested by <@${existing.userId}> and is waiting for approval.`,
-          item.imageUrl,
-        ),
-      );
-      return;
-    }
     try {
       const queued = await enqueue(interaction.client, {
         user: interaction.user,

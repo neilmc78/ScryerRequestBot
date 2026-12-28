@@ -32,6 +32,10 @@ Optional, switched on from `.env`:
   Manage Threads. **Available** needs something watching Scryer's imports to
   call `onTitleAvailable()`; with the new-releases feed, hook it to
   `importEvents.on('available', …)`.
+- **Duplicate requests**: asking for a title that already has an open request
+  (pending, or approved but not yet available) replies with who asked, its status
+  and a link to its forum post, instead of requesting it again. If that request
+  has no post yet (the forum was set up later), the bot creates it.
 - **Quality allowlist** (`REQUEST_QUALITY_PROFILES`): non-managers only see these
   profiles in the request form, and the bot rejects anything else.
 
