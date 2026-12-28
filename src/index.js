@@ -6,6 +6,7 @@ import * as forcesearch from './commands/forcesearch.js';
 import { handleFeedInteraction, isFeedInteraction, refreshFacet, startDailyRefresh } from './discovery/feed.js';
 import { handleSelectionInteraction, isSelectionInteraction } from './ui/selection.js';
 import { ROLE_NAMES, setupRoles } from './roles.js';
+import { handleQueueInteraction, isQueueInteraction, queueEnabled } from './queue/requests.js';
 
 const commands = new Map([request, discovery, forcesearch].map((command) => [command.data.name, command]));
 
@@ -27,6 +28,7 @@ client.once(Events.ClientReady, async (ready) => {
     console.log(`/request restricted to channel(s): ${config.requestChannelIds.join(', ')}`);
   }
   console.log(`Access roles: ${Object.values(ROLE_NAMES).join(', ')} (Administrators always have access)`);
+  if (queueEnabled()) console.log(`Approval queue: <#${config.requestQueueChannelId}>`);
   setupRoles(client);
   try {
     await registerCommands();
@@ -59,6 +61,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleFeedInteraction(interaction);
     } else if (interaction.isMessageComponent() && discovery.isDiscoveryConfigInteraction(interaction)) {
       await discovery.handleConfigInteraction(interaction);
+    } else if (isQueueInteraction(interaction)) {
+      await handleQueueInteraction(interaction, { onApproved: (event) => request.requestEvents.emit('requested', event) });
     } else if (request.isRequestModal(interaction)) {
       await request.handleModalSubmit(interaction);
     }

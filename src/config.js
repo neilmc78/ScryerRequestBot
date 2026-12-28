@@ -39,4 +39,12 @@ export const config = {
   dataDir: process.env.DATA_DIR?.trim() || './data',
   discoveryRefreshMs: Number(process.env.DISCOVERY_REFRESH_HOURS || 24) * 3_600_000,
   discoveryMaxItems: Math.min(Math.max(Number(process.env.DISCOVERY_MAX_ITEMS || 50), 5), 125),
+
+  // Approval queue: when set, requests from non-managers are held here for a
+  // manager to Approve/Dismiss instead of being added to Scryer straight away.
+  requestQueueChannelId: process.env.REQUEST_QUEUE_CHANNEL_ID?.trim() || null,
+  // Managers' own requests skip the queue (default true).
+  managersSkipQueue: (process.env.MANAGERS_SKIP_QUEUE ?? 'true').trim().toLowerCase() !== 'false',
+  // Quality profiles (names or IDs) non-managers may pick. Empty = all.
+  allowedQualityProfiles: list('REQUEST_QUALITY_PROFILES').map((value) => value.toLowerCase()),
 };
